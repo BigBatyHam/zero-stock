@@ -403,3 +403,21 @@ function steal(site, n, sid) {
 const grade = q => q > .82 ? 'excellent quality' : q > .68 ? 'good quality' : q > .55 ? 'average quality' : 'poor quality';
 const pushSave = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { S = s; for (const o of [...S.orders, ...S.parcels]) if (o.eta > MAXTRIP) o.eta = MAXTRIP; return true; } } catch (e) {} return false; }
+
+/* ---------- moving a save between devices ---------- */
+const b64 = u8 => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x); };
+const pipe = async (u8, st) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(st)).arrayBuffer());
+async function saveCode() {
+  const raw = new TextEncoder().encode(JSON.stringify(S));
+  return typeof CompressionStream === 'undefined' ? 'ZS0.' + b64(raw) : 'ZS1.' + b64(await pipe(raw, new CompressionStream('gzip')));
+}
+async function readCode(code) {
+  code = code.replace(/\s+/g, ''); const m = /^ZS([01])\.([A-Za-z0-9+/=]+)$/.exec(code); if (!m || code.length > 2e6) return null;
+  try {
+    let u8 = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0)); if (m[1] === '1') u8 = await pipe(u8, new DecompressionStream('gzip'));
+    // strip markup characters, so a tampered code can only ever be plain text on screen
+    const o = JSON.parse(new TextDecoder().decode(u8), (k, v) => typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
+    const ok = o && o.v === 1 && o.store && ['t', 'cash', 'earned', 'rep', 'score', 'phone', 'uid'].every(k => Number.isFinite(o[k])) && ['sup', 'list', 'orders', 'ads', 'th', 'tx', 'posts', 'trends', 'notes', 'parcels', 'pend', 'days', 'disputes'].every(k => Array.isArray(o[k])) && o.chase && o.next && o.day && PHONES[o.phone - 1];
+    return ok ? o : null;
+  } catch (e) { return null; }
+}

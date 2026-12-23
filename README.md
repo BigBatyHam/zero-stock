@@ -7,7 +7,9 @@ All money, cards, banks and people in it are made up. Never type real card detai
 - **iPhone:** open the link in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the link in Chrome, tap the menu, then **Add to Home screen** or **Install app**.
 
-It works offline after the first visit. Progress is saved on that phone only.
+On a computer the same link opens a full-screen layout.
+
+It works offline after the first visit. Progress is saved on each device. To carry it across, use **Settings > Move my save to another device**.
 
 ## Files
 - `sim.js`: the rules. Products, card levels, phones, scams and prices are in tables near the top.

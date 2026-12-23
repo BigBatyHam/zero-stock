@@ -8,6 +8,7 @@ const G = { // glyphs
   ads: '<path d="M3 10v4h4l8 5V5L7 10zM18.5 9a4 4 0 0 1 0 6"/>',
   track: '<path d="M12 21s7-6 7-11.500A7 7 0 0 0 5 9.500C5 15 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
   msg: '<path d="M4 4h16v12H10l-5 4v-4H4z"/>', bank: '<rect x="2.500" y="5" width="19" height="14" rx="2.500"/><path d="M2.500 10h19M6 15h4"/>',
+  home: '<path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/>',
   set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', back: '<path d="m15 5-7 7 7 7"/>', go: '<path d="m9 5 7 7-7 7"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[k]}</svg>`;
@@ -42,6 +43,24 @@ hooks.call = c => { if (U.call || U.locked) return; U.call = { ...c, ring: 14 };
 hooks.over = () => { U.sheet = { k: 'over' }; drawSheet(); sfx('bad'); };
 hooks.win = () => { U.sheet = { k: 'win' }; drawSheet(); sfx('good'); };
 
+/* ---------- computer layout ---------- */
+const wideQ = matchMedia('(min-width:900px) and (min-height:560px)'), wide = () => wideQ.matches;
+const panels = () => {
+  const pr = S.day.rev - S.day.cost, k = task(), nw = S.orders.filter(o => o.st === 'new'), ship = S.orders.filter(o => o.st === 'ship').sort((a, b) => a.ts + a.eta - b.ts - b.eta), ms = S.th.filter(t => t.un || t.ask && t.ask.exp).sort((a, b) => b.t - a.t);
+  const box = (t, x) => `<section class="wid"><h2>${t}</h2>${x}</section>`, line = (a, t, s, v) => `<button class="kv" style="width:100%" ${a}><span>${t}<br><span class="s">${s}</span></span><b>${v}</b></button>`;
+  return `<section class="wid"><div class="sub">${esc(S.store)} today</div><div class="big ${pr < 0 ? 'bad' : ''}">${money(pr)}</div><div class="sub">${money(S.day.rev)} in sales, ${money(S.day.cost)} spent<br>${money(S.pend.reduce((a, p) => a + p.amt, 0))} clearing. Reputation ${Math.round(S.rep)}/100</div>${S.neg > 0 ? `<div class="warn" style="margin-top:12px">You’re overdrawn. Get back above $0 within ${left(DAY - S.neg)} or the store closes.</div>` : ''}${k ? `<button class="task" data-a="open:${k[0]}"><span>${k[1]}<small>${k[2]}</small></span>${svg('go')}</button>` : ''}</section>`
+    + box('Orders to ship', nw.length ? `${nw.slice(0, 4).map(o => line('data-a="go2:store:orders"', `${o.q > 1 ? o.q + ' × ' : ''}${P[o.p].name}`, `${esc(o.who)}, ${o.place}`, left(170 - S.t + o.t0))).join('')}<button class="btn" style="margin-top:10px" data-a="shipall">Ship ${nw.length > 1 ? 'all ' + nw.length : 'it'}</button>` : '<div class="s">Nothing waiting.</div>')
+    + box('On the way', ship.length ? ship.slice(0, 4).map(o => `<button class="trk" data-a="open:track"><span class="row"><span class="g">${P[o.p].name} to ${o.place}</span><span class="s">${o.ghost ? 'Unknown' : left(o.eta - S.t + o.ts)}</span></span><span class="bar" style="display:block"><i style="width:${o.ghost ? 2 : clamp((S.t - o.ts) / o.eta, 0, 1) * 100}%"></i></span></button>`).join('') + (ship.length > 4 ? `<div class="s" style="margin-top:8px">and ${ship.length - 4} more</div>` : '') : '<div class="s">No parcels moving.</div>')
+    + box('Messages', ms.length ? ms.slice(0, 4).map(t => line(`data-a="chat:${esc(t.id)}"`, esc(t.name), esc(t.m[t.m.length - 1].x.slice(0, 54)) + (t.m[t.m.length - 1].x.length > 54 ? '…' : ''), t.ask && t.ask.exp ? left(t.ask.exp - S.t) : '')).join('') : '<div class="s">You’re all caught up.</div>');
+};
+let lastSide = '', lastDash = '';
+function drawWide() {
+  const w = wide() && !!S.store, ph = $('phone'); ph.classList.toggle('wide', w); ph.classList.toggle('athome', !U.app); if (!w) return;
+  const s = `<div class="logo">Zero Stock</div>${[['', 'Overview'], ...Object.entries(APPS).map(([k, [n]]) => [k, n])].map(([k, n]) => { const b = k && badge(k); return `<button class="${(U.app || '') === k ? 'on' : ''}" data-a="${k ? 'open:' + k : 'home'}">${svg(k || 'home')}<span>${n}</span>${b ? `<em>${b}</em>` : ''}</button>`; }).join('')}`;
+  if (s !== lastSide) $('side').innerHTML = lastSide = s;
+  const d = U.app ? panels() : ''; if (d !== lastDash) { const y = $('dash').scrollTop; $('dash').innerHTML = lastDash = d; $('dash').scrollTop = y; }
+}
+
 /* ---------- pages ---------- */
 const hd = (title, tabs, bk) => `<div class="hd"><div class="r">${bk ? `<button class="bk" data-a="${bk}" aria-label="Back">${svg('back')}</button>` : ''}<h1>${esc(title)}</h1></div>${tabs ? `<div class="tabs">${tabs.map(([k, n, c]) => `<button class="${U.tab === k ? 'on' : ''}" data-a="tab:${k}">${n}${c ? `<em>${c}</em>` : ''}</button>`).join('')}</div>` : ''}</div>`;
 const empty = (a, b) => `<div class="em"><b>${a}</b>${b}</div>`;
@@ -59,6 +78,7 @@ function task() {
 }
 const PG = {
   home() {
+    if (wide()) return `<div class="over">${panels()}</div>`;
     const pr = S.day.rev - S.day.cost, k = task(), bad = S.neg > 0;
     return `<div class="home"><div class="wid"><div class="sub">${esc(S.store)} today</div><div class="big ${pr < 0 ? 'bad' : ''}">${money(pr)}</div><div class="sub">${money(S.day.rev)} in sales, ${money(S.day.cost)} spent${S.phone > 1 ? `<br>${money(S.pend.reduce((a, p) => a + p.amt, 0))} clearing. Reputation ${Math.round(S.rep)}/100` : ''}</div>
     ${bad ? `<div class="warn" style="margin-top:12px">You’re overdrawn. Get back above $0 within ${left(DAY - S.neg)} or the store closes.</div>` : ''}
@@ -148,8 +168,8 @@ const PG = {
     return h + '</div>';
   },
   set() {
-    return hd('Settings') + `<div class="bd"><div class="c"><div class="t">Your phone</div>${PHONES.map((p, i) => `<div class="kv" style="align-items:center"><span><b style="text-align:left">${p.n}</b><br><span class="s">${p.d} ${money(p.bill, 1)} a day.</span></span>${S.phone > i ? `<span class="s">${S.phone === i + 1 ? 'In use' : ''}</span>` : `<button class="btn" style="width:auto;flex:none" data-a="buyphone:${i}" ${S.phone < i ? 'disabled' : ''}>${money(p.cost, 1)}</button>`}</div>`).join('')}</div>
-    <button class="btn q" data-a="mute">Sound is ${S.mute ? 'off' : 'on'}</button><button class="btn q" data-a="help">How to play</button><button class="btn q" data-a="reset">Close the store and start again</button>
+    return hd('Settings') + `<div class="bd"><div class="c"><div class="t">Your phone</div>${PHONES.map((p, i) => `<div class="kv" style="align-items:center"><span><b style="text-align:left">${p.n}</b><br><span class="s">${p.d} ${money(p.bill, 1)} a day.</span></span>${S.phone > i ? `<span class="s" style="flex:none">${S.phone === i + 1 ? 'In use' : ''}</span>` : `<button class="btn" style="width:auto;flex:none" data-a="buyphone:${i}" ${S.phone < i ? 'disabled' : ''}>${money(p.cost, 1)}</button>`}</div>`).join('')}</div>
+    <button class="btn q" data-a="mute">Sound is ${S.mute ? 'off' : 'on'}</button><button class="btn q" data-a="move">Move my save to another device</button><button class="btn q" data-a="help">How to play</button><button class="btn q" data-a="reset">Close the store and start again</button>
     <div class="s" style="text-align:center">Run ${S.runs}. Reputation ${Math.round(S.rep)}/100. ${S.sold} items sold.<br>Everything here is made up. Never enter real card details.</div></div>`;
   }
 };
@@ -170,6 +190,9 @@ const SH = {
   tx(q) { const x = S.tx.find(t => t.id === q.id); if (!x) return '<button class="btn q" data-a="close">Close</button>'; const can = x.amt > 0 && !x.disp && x.kind !== 'in' && !['bill', 'refund', 'other'].includes(x.why); return `<h2>${esc(x.label)}</h2><div class="c"><div class="kv"><span>Amount</span><b>${money(Math.abs(x.amt))}</b></div><div class="kv"><span>Paid with</span><b>${x.kind === 'in' ? 'Money in' : x.kind}</b></div><div class="kv"><span>When</span><b>${ago(x.t)}</b></div></div>${can ? `<div class="t">Dispute this charge</div><div class="s">Pick the reason that’s true. A false claim hurts your credit score.</div>${[['unauth', 'I never approved this charge'], ['never', 'I paid but nothing was ever sent'], ['faulty', 'The goods were faulty']].map(([k, n]) => `<button class="opt t" data-a="disp:${x.id}:${k}">${n}</button>`).join('')}` : x.disp ? `<div class="s">Dispute ${x.disp === 'open' ? 'is being reviewed' : x.disp}.</div>` : ''}<button class="btn q" data-a="close">Close</button>`; },
   ask(q) { return `<h2>${q.h}</h2><p>${q.p}</p><button class="btn r" data-a="${q.a}">${q.y}</button><button class="btn q" data-a="close">Cancel</button>`; },
   help() { return `<h2>How to play</h2><div class="c">${['Watch Trends. Things people are just discovering are worth more than things everyone already has.', 'Pick a supplier in Suppliers. Cheap ones are slow or rough, and some are fake. Look at account age, reviews and spelling.', 'Set a price in My Store, then run ads. Kill any ad that costs more per sale than you keep.', 'Ship orders quickly. You pay the supplier now, but sales take about 45 seconds to clear.', 'Check Hamza Express for charges you didn’t make. Freeze or replace the card to stop them.', 'Stay overdrawn for a full day and the store closes. The clock only runs while the game is open.'].map(x => `<div class="kv"><span>${x}</span></div>`).join('')}</div><button class="btn" data-a="close">Got it</button>`; },
+  move() { return `<h2>Move your save</h2><p>Copy this code, send it to yourself, then paste it into Zero Stock on your other device.</p><textarea id="code" readonly rows="4" aria-label="Your save code">${U.sheet.code || 'Making your code…'}</textarea><button class="btn" data-a="copy" ${U.sheet.code ? '' : 'disabled'}>Copy save code</button><button class="btn q" data-a="paste">Paste a code from another device</button><div class="s">It’s a snapshot, so make a new code each time you switch.</div><button class="btn q" data-a="close">Close</button>`; },
+  paste() { return `<h2>Paste your save code</h2><p>On your other device, open Settings, then “Move my save to another device”, and copy the code.</p><textarea id="incode" rows="5" placeholder="ZS1…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Save code"></textarea><button class="btn" data-a="load">Load this save</button><button class="btn q" data-a="close">Cancel</button>`; },
+  found(q) { return `<h2>Replace this save?</h2><div class="c"><div class="kv"><span>On this device</span><b>${esc(S.store)}, day ${Math.floor(S.t / DAY) + 1}<br>${money(S.earned, 1)} earned</b></div><div class="kv"><span>In the code</span><b>${esc(q.s.store)}, day ${Math.floor(q.s.t / DAY) + 1}<br>${money(q.s.earned, 1)} earned</b></div></div><p>The save on this device will be gone for good.</p><button class="btn" data-a="useit">Use the save in the code</button><button class="btn q" data-a="close">Keep this one</button>`; },
   over() { return `<h2>${esc(S.store)} has closed</h2><p>You were overdrawn for a full day and the bank shut the account.</p><div class="c"><div class="kv"><span>Total earned</span><b>${money(S.earned, 1)}</b></div><div class="kv"><span>Best run</span><b>${money(Math.max(S.best, S.earned), 1)}</b></div><div class="kv"><span>Items sold</span><b>${S.sold}</b></div></div><p>Next run you keep some reputation and start with a little more cash.</p><button class="btn" data-a="again">Start again</button>`; },
   win() { return `<h2>You bought out Chase Maddox</h2><p>From a cracked phone and $200 to owning your rival. ${esc(S.store)} has earned ${money(S.earned, 1)} and sold ${S.sold.toLocaleString('en-AU')} items.</p><p>He won’t copy you again. Keep going for the Black card.</p><button class="btn" data-a="close">Keep playing</button>`; }
 };
@@ -179,10 +202,10 @@ const siteName = s => s === 'ads' ? 'Ads' : esc((sup(s.slice(1)) || {}).name || 
 const fail = (r, again) => { if (r.site) pay(r.site, siteName(r.site), again); else { toast(r.why); sfx('bad'); } };
 
 /* ---------- actions ---------- */
-function go(app, tab, arg) { U.app = app; U.tab = tab || null; U.arg = arg || null; if (app === 'buzz') { U.feed = S.posts.slice(0, 14); S.task.seen = 1; } last = ''; if (S.phone === 1 && app && !arg && U.lagged !== app) { U.lagged = app; U.load = performance.now() + 420; setTimeout(draw, 430); } draw(); $('screen').scrollTop = app === 'msg' && arg ? 1e6 : 0; }
+function go(app, tab, arg) { U.app = app; U.tab = tab || null; U.arg = arg || null; if (app === 'buzz') { U.feed = S.posts.slice(0, 14); S.task.seen = 1; } last = ''; if (S.phone === 1 && !wide() && app && !arg && U.lagged !== app) { U.lagged = app; U.load = performance.now() + 420; setTimeout(draw, 430); } draw(); $('screen').scrollTop = app === 'msg' && arg ? 1e6 : 0; }
 const A = {
   home() { U.sheet = null; U.lagged = null; drawSheet(); go(null); },
-  open(k) { U.lagged = null; go(k); }, tab(k) { go(U.app, k, U.arg); }, hubhome() { go('hub', null, null); }, msghome() { U.lagged = 'msg'; go('msg'); },
+  open(k) { U.lagged = null; go(k); }, go2(k, t) { go(k, t); }, tab(k) { go(U.app, k, U.arg); }, hubhome() { go('hub', null, null); }, msghome() { U.lagged = 'msg'; go('msg'); },
   note(id) { const n = S.notes.find(x => x.id === +id); $('banners').innerHTML = ''; if (U.locked) unlock(); if (!n) return; U.sheet = null; drawSheet(); if (n.app === 'store' || n.app === 'bank') go(n.app, n.arg); else if (n.app === 'hub' && n.arg) go('hub', null, 's' + n.arg + '-' + Object.keys(sup(n.arg).prod)[0]); else go(n.app, null, n.arg); },
   refeed() { go('buzz'); document.querySelector('.feed').scrollTop = 0; }, prod(p) { U.sheet = null; drawSheet(); U.lagged = 'hub'; go('hub', null, 'p' + p); }, sup(s, p) { go('hub', null, 's' + s + '-' + p); }, sort(k) { U.sort = k; draw(); }, map(k) { U.map = k; draw(); },
   close() { U.sheet = null; drawSheet(); },
@@ -209,6 +232,11 @@ const A = {
     if (n === 'x') { if (!q.v[q.f] && q.f) q.f--; q.v[q.f] = q.v[q.f].slice(0, -1); } else { sfx('tap'); q.v[q.f] += n; if (q.v[q.f].length >= want[q.f].length) { if (q.v[q.f] !== want[q.f]) { q.v[q.f] = ''; q.bad = 1; toast('That doesn’t match your card.'); sfx('bad'); } else if (q.f < 2) q.f++; else { S.saved[q.site] = { k: q.kind, num: c.num }; U.sheet = null; drawSheet(); sfx('good'); q.then && q.then(); return; } } } drawSheet(1); },
   buyphone(i) { const p = PHONES[+i]; if (S.cash < p.cost) return toast(`You need ${money(p.cost - S.cash)} more.`); S.cash -= p.cost; S.day.cost += p.cost; tx(p.n, p.cost, 'debit', 'other'); S.phone = +i + 1; if (S.phone === 2) S.auto = false; sfx('good'); toast('New phone. Smells like plastic.'); draw(); },
   mute() { S.mute = !S.mute; draw(); }, help() { U.sheet = { k: 'help' }; drawSheet(); }, reset() { U.sheet = { k: 'ask', h: 'Start again?', p: 'This closes your store for good. You keep some reputation for the next run.', y: 'Close the store', a: 'again' }; drawSheet(); },
+  move() { U.sheet = { k: 'move' }; drawSheet(); const q = U.sheet; saveCode().then(c => { q.code = c; if (U.sheet === q) drawSheet(1); }); },
+  copy() { const t = $('code'), done = () => toast('Copied. Paste it on your other device.'), hand = () => { t.focus(); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ok ? done() : toast('Press and hold the code to copy it.'); }; if (navigator.clipboard) navigator.clipboard.writeText(U.sheet.code).then(done, hand); else hand(); },
+  paste() { U.sheet = { k: 'paste' }; drawSheet(); $('incode').focus(); },
+  load() { readCode($('incode').value).then(s => { if (!s) { toast('That code isn’t complete. Copy the whole thing and try again.'); sfx('bad'); return; } U.sheet = { k: 'found', s }; if (S.store) drawSheet(); else A.useit(); }); },
+  useit() { S = U.sheet.s; U.sheet = null; U.call = null; $('call').hidden = true; $('banners').innerHTML = ''; drawSheet(); pushSave(); go(null); toast('Save loaded. Welcome back.'); sfx('good'); if (!S.run) hooks.over(); },
   again() { newRun(S); U.sheet = null; drawSheet(); go(null); pushSave(); },
   ans(y) { if (U.call.stage) { const m = answerCall(U.call, y === 'yes'); endCall(); toast(m); } else if (y === 'yes') { U.call.stage = 1; drawCall(); } else endCall(); },
   unlock() { unlock(); }, begin() { const v = $('nm').value.trim().slice(0, 18) || 'Zero Stock Co'; S.store = v; go(null); pushSave(); }
@@ -221,10 +249,11 @@ const WALL = `<svg class="w" viewBox="0 0 400 860" preserveAspectRatio="xMidYMid
 let last = '', lastK = '';
 function draw() {
   if (!S) return;
+  drawWide();
   const app = U.app;
   const st = `<span>${clock(S.t)}</span><span class="bal ${S.cash < 0 ? 'neg' : ''}">${money(S.cash)}</span><span>Day ${Math.floor(S.t / DAY) + 1}</span>`; if ($('status').innerHTML !== st) $('status').innerHTML = st;
   for (const i of ['status', 'screen', 'nav']) $(i).className = app ? 'app' : ''; $('crack').hidden = S.phone > 1; $('nav').hidden = !S.store;
-  let h; if (!S.store) h = `<div class="intro"><h1>Zero<br>Stock</h1><p>You’ve got $200, a cracked phone and a bedroom. Build an online empire selling things you’ll never touch.</p><label for="nm" style="font-weight:700">Name your store</label><input id="nm" maxlength="18" placeholder="Zero Stock Co" autocomplete="off"><button class="btn" style="min-height:56px;font-size:19px" data-a="begin">Open for business</button></div>`;
+  let h; if (!S.store) h = `<div class="intro"><h1>Zero<br>Stock</h1><p>You’ve got $200, a cracked phone and a bedroom. Build an online empire selling things you’ll never touch.</p><label for="nm" style="font-weight:700">Name your store</label><input id="nm" maxlength="18" placeholder="Zero Stock Co" autocomplete="off"><button class="btn" style="min-height:56px;font-size:19px" data-a="begin">Open for business</button><button class="btn q" data-a="paste">I’m already playing on another device</button></div>`;
   else if (U.load && performance.now() < U.load) h = `<div class="load">${svg(app)}</div>`;
   else h = PG[app || 'home']();
   const key = app + U.tab + U.arg; if (h !== last || key !== lastK) { if (!S.store && last) return; const y = $('screen').scrollTop; $('screen').innerHTML = h; if (key === lastK) $('screen').scrollTop = y; last = h; lastK = key; }
@@ -236,7 +265,8 @@ $('crack').innerHTML = `<svg viewBox="0 0 400 860" preserveAspectRatio="xMaxYMin
 document.addEventListener('pointerdown', () => { U.down = true; if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (ac && ac.state === 'suspended') ac.resume(); }, true);
 for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { U.down = false; }, 60), true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) { if (e.target.id === 'shade' && !['over', 'win'].includes(U.sheet.k)) A.close(); else if (e.target.closest('#lock')) unlock(); return; } const [f, ...a] = b.dataset.a.split(':'); A[f](...a); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nm') A.begin(); if (U.sheet && U.sheet.k === 'checkout') { if (/^\d$/.test(e.key)) A.k(e.key); else if (e.key === 'Backspace') A.k('x'); } });
+wideQ.addEventListener('change', () => { last = lastSide = lastDash = ''; draw(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && U.sheet && !['over', 'win'].includes(U.sheet.k)) A.close(); const fd = document.querySelector('.feed'); if (fd && !U.sheet && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); fd.scrollBy({ top: fd.clientHeight * (e.key === 'ArrowDown' ? 1 : -1), behavior: 'smooth' }); } if (e.key === 'Enter' && e.target.id === 'nm') A.begin(); if (U.sheet && U.sheet.k === 'checkout') { if (/^\d$/.test(e.key)) A.k(e.key); else if (e.key === 'Backspace') A.k('x'); } });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- run ---------- */
@@ -248,7 +278,7 @@ setInterval(() => {
   const n = performance.now(), dt = Math.min(1, (n - lastF) / 1000); lastF = n;
   if (document.hidden || U.locked || !S.store || !S.run) return;
   tick(dt); if (U.call && !U.call.stage) { const r = Math.ceil(U.call.ring); U.call.ring -= dt; if (Math.ceil(U.call.ring) !== r && r % 3 === 0) sfx('ring'); if (U.call.ring <= 0) endCall(); }
-  if (!U.down && U.app !== 'buzz') draw(); else if (U.app === 'buzz') { const st = $('status').children; if (st[1]) st[1].textContent = money(S.cash); }
+  if (!U.down && U.app !== 'buzz') draw(); else if (U.app === 'buzz') { const st = $('status').children; if (st[1]) st[1].textContent = money(S.cash); if (!U.down) drawWide(); }
   if ((saveT += dt) > 4) { saveT = 0; pushSave(); }
 }, 500);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S.store && !U.locked && S.run) lock(); pushSave(); } else lastF = performance.now(); });
