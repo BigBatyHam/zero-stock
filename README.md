@@ -13,5 +13,6 @@ It works offline after the first visit. Progress is saved on each device. To car
 
 ## Files
 - `sim.js`: the rules. Products, card levels, phones, scams and prices are in tables near the top.
+- `art.js`: the product pictures.
 - `ui.js`: every app and screen. `style.css`: how it looks.
 - `sw.js`, `manifest.webmanifest`, `icon-*.png`: make it installable and playable offline.

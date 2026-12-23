@@ -10,17 +10,39 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = n => Math.round(n * 100) / 100;
 const money = (n, whole) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toLocaleString('en-AU', whole || Math.abs(n) >= 10000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/* id, name, picture, supplier base cost, price buyers expect */
+/* id, short name, full listing name, specs, what goes wrong with bad ones, supplier base cost, price buyers expect (AUD) */
 const PRODUCTS = [
-  ['fan', 'Neck fan', '🌀', 8, 29], ['lamp', 'LED desk lamp', '💡', 9, 32], ['roller', 'Pet hair roller', '🐕', 5, 22],
-  ['proj', 'Mini projector', '📽️', 32, 98], ['tripod', 'Phone tripod', '🤳', 7, 27], ['gun', 'Massage gun', '💪', 24, 78],
-  ['bottle', 'Smart water bottle', '🥤', 7, 30], ['slip', 'Cloud slippers', '🥿', 8, 32], ['galaxy', 'Galaxy light', '🌌', 13, 46],
-  ['blend', 'Portable blender', '🍓', 12, 43], ['bands', 'Resistance bands', '🏋️', 5, 22], ['mount', 'Car phone mount', '🚗', 5, 21],
-  ['mirror', 'Light-up mirror', '🪞', 11, 39], ['cat', 'Cat water fountain', '🐈', 13, 45], ['blanket', 'Heated blanket', '🛋️', 16, 59],
-  ['buds', 'Wireless earbuds', '🎧', 14, 50], ['keys', 'Clicky keyboard', '⌨️', 28, 90], ['ice', 'Ice face roller', '🧊', 4, 19],
-  ['tablet', 'Kids drawing pad', '🎨', 8, 31], ['lantern', 'Camping lantern', '🏕️', 9, 34], ['lunch', 'Heated lunch box', '🍱', 13, 47],
-  ['watch', 'Fitness band', '⌚', 15, 54]
-].map(([id, name, e, base, hi]) => ({ id, name, e, base, hi }));
+  ['fan', 'Neck fan', 'Bladeless Neck Fan', '4,000 mAh, 3 speeds, USB-C', 'The battery dies in twenty minutes', 8, 29],
+  ['lamp', 'LED desk lamp', 'Foldable LED Desk Lamp', '5 brightness levels, touch dimmer', 'It flickers and the arm won’t stay up', 9, 32],
+  ['roller', 'Pet hair roller', 'Reusable Pet Hair Roller', 'No sticky sheets, self-cleaning', 'It just pushes the hair around', 5, 22],
+  ['proj', 'Mini projector', 'Mini 1080p WiFi Projector', '180 degree stand, built-in speaker', 'It’s so dim I need pitch black to see it', 32, 98],
+  ['tripod', 'Phone tripod', '1.6 m Phone Tripod', 'Bluetooth remote, folds to 30 cm', 'One leg won’t lock', 7, 27],
+  ['gun', 'Massage gun', 'Deep Tissue Massage Gun', '6 heads, 30 speeds, carry case', 'It stalls the second you press down', 24, 78],
+  ['bottle', 'Smart water bottle', 'Smart Temperature Bottle', '500 mL steel, LED temperature lid', 'The lid leaks all through my bag', 7, 30],
+  ['slip', 'Cloud slides', 'Cloud Cushion Slides', '4.5 cm EVA sole, non-slip', 'They run two sizes too small', 8, 32],
+  ['galaxy', 'Galaxy projector', 'Galaxy Star Projector', 'Nebula lights, timer, remote', 'The motor sounds like a hairdryer', 11, 39],
+  ['blend', 'Portable blender', 'Portable Blender Cup', '380 mL, 6 blades, USB-C', 'It gets stuck on a single strawberry', 9, 35],
+  ['bands', 'Resistance bands', 'Fabric Resistance Bands, 3 Pack', 'Light, medium and heavy', 'One snapped on the first workout', 5, 22],
+  ['mount', 'Car phone mount', 'Gravity Car Phone Mount', 'Dash and vent, one-hand release', 'It drops my phone at every speed bump', 5, 21],
+  ['mirror', 'LED makeup mirror', 'LED Vanity Mirror', '3 light tones, 10x spot mirror', 'Half the lights are dead', 11, 39],
+  ['cat', 'Cat water fountain', '2.5 L Cat Water Fountain', 'Quiet pump, triple filter', 'The pump died and my cat hates it', 13, 45],
+  ['blanket', 'Heated throw', 'Heated Sherpa Throw', '130 x 160 cm, 6 heat levels', 'Only one corner gets warm', 16, 59],
+  ['buds', 'Wireless earbuds', 'Noise Cancelling Earbuds', 'Bluetooth 5.3, 30 hour case', 'The left one keeps dropping out', 14, 50],
+  ['keys', 'Mechanical keyboard', '65% Mechanical Keyboard', 'Hot-swap switches, RGB', 'The E key types three Es', 28, 90],
+  ['ice', 'Ice face roller', 'Ice Face Roller', 'Gel head, chills in 2 hours', 'It leaked blue stuff in my freezer', 4, 19],
+  ['tablet', 'Kids drawing pad', '10 Inch LCD Drawing Pad', 'One-tap erase, lock switch', 'The erase button stopped working', 8, 31],
+  ['lantern', 'Camping lantern', 'Rechargeable Camping Lantern', '1,000 lumens, doubles as power bank', 'It lasted one hour at the campsite', 9, 34],
+  ['lunch', 'Heated lunch box', 'Electric Heated Lunch Box', '1.5 L, plugs in at work or the car', 'It never got past lukewarm', 13, 47],
+  ['watch', 'Fitness tracker', 'Fitness Tracker Watch', 'Heart rate, sleep, 7 day battery', 'It says I walked 9,000 steps in bed', 15, 54],
+  ['moon', 'Moon lamp', '3D Moon Lamp', '15 cm, 16 colours, wooden stand', 'You can see the seam right down the middle', 8, 32],
+  ['strip', 'LED strip lights', '10 m LED Strip Lights', 'App control, music sync', 'They fell off the wall overnight', 5, 23],
+  ['stand', 'Laptop stand', 'Aluminium Laptop Stand', 'Folds flat, fits 10 to 16 inch', 'It wobbles every time I type', 9, 34],
+  ['power', 'Magnetic power bank', 'Magnetic Power Bank', '10,000 mAh, wireless, 20 W', 'It falls off my phone constantly', 12, 44],
+  ['sleep', 'Bluetooth sleep mask', 'Bluetooth Sleep Mask', 'Flat speakers, full blackout', 'The speaker digs into my ear', 8, 30],
+  ['harness', 'No-pull dog harness', 'No-Pull Dog Harness', 'Reflective, padded, 4 sizes', 'My dog slipped out of it in a day', 7, 29],
+  ['diff', 'Aroma diffuser', 'Wood Grain Aroma Diffuser', '400 mL, 7 lights, auto shut-off', 'It leaked all over my bedside table', 11, 40],
+  ['tag', 'Tracker tags', 'Bluetooth Tracker Tags, 2 Pack', 'Finds keys and bags, 1 year battery', 'It says my keys are in the ocean', 6, 25]
+].map(([id, name, full, spec, bad, base, hi]) => ({ id, name, full, spec, bad, base, hi }));
 const P = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
 
 /* place: name, longitude, latitude, area. Same area = local, both in Australia = interstate, else overseas. */
@@ -280,7 +302,7 @@ function deliver(o) {
   const base = { o: o.id, amt, l: o.l }, ref = `(order #${o.id})`;
   const ask = [{ l: 'Full refund', say: 'Sorry about that. Full refund is on its way.', a: 'refund' }, { l: 'Offer half back', say: 'Would half your money back make it right?', a: 'half' }, { l: 'Send tracking proof', say: 'Tracking shows it was delivered. Here’s the proof.', a: 'proof' }];
   if (open < 4) {
-    if (st <= 2) say('c' + o.id, o.who, (late > 1 ? pick([`This took forever to get here ${ref}. Not good enough.`, `I’d forgotten I even ordered this ${ref}. I want my money back.`]) : pick([`It broke the second time I used it ${ref}.`, `This looks nothing like the photos ${ref}.`, `Feels like a toy ${ref}. Refund please.`])) + (o.q > 1 ? ' A few of us are unhappy.' : ''), { ask, exp: 150, def: 'ignore', d: { ...base, kind: 'bad' } });
+    if (st <= 2) say('c' + o.id, o.who, (late > 1 ? pick([`This took forever to get here ${ref}. Not good enough.`, `I’d forgotten I even ordered this ${ref}. I want my money back.`]) : pick([`${p.bad} ${ref}.`, `${p.bad} ${ref}. Refund please.`, `This looks nothing like the photos ${ref}.`, `Feels cheap ${ref}. Refund please.`])) + (o.q > 1 ? ' A few of us are unhappy.' : ''), { ask, exp: 150, def: 'ignore', d: { ...base, kind: 'bad' } });
     else if (S.sold > 8 && chance(.035)) say('c' + o.id, o.who, `Hey, my ${p.name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} never showed up ${ref}. Can I get a refund?`, { ask, exp: 150, def: 'ignore', d: { ...base, amt: r2(o.price), kind: 'liar' } });
   }
 }
@@ -402,7 +424,13 @@ function steal(site, n, sid) {
 }
 const grade = q => q > .82 ? 'excellent quality' : q > .68 ? 'good quality' : q > .55 ? 'average quality' : 'poor quality';
 const pushSave = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { S = s; for (const o of [...S.orders, ...S.parcels]) if (o.eta > MAXTRIP) o.eta = MAXTRIP; return true; } } catch (e) {} return false; }
+// older saves were made before some products existed: give existing suppliers stock of them
+function fixSave(s) {
+  for (const p of PRODUCTS) if (!s.sup.some(x => x.prod[p.id])) { const h = s.sup.filter(x => x.type === 'honest' && !x.gone).sort(() => Math.random() - .5); h.forEach((x, i) => { if (i < 4 || chance(.4)) x.prod[p.id] = RI(25, 70); }); }
+  for (const o of [...s.orders, ...s.parcels]) if (o.eta > MAXTRIP) o.eta = MAXTRIP;
+  return s;
+}
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { S = fixSave(s); return true; } } catch (e) {} return false; }
 
 /* ---------- moving a save between devices ---------- */
 const b64 = u8 => { let x = ''; for (let i = 0; i < u8.length; i += 8192) x += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(x); };
@@ -418,6 +446,6 @@ async function readCode(code) {
     // strip markup characters, so a tampered code can only ever be plain text on screen
     const o = JSON.parse(new TextDecoder().decode(u8), (k, v) => typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v);
     const ok = o && o.v === 1 && o.store && ['t', 'cash', 'earned', 'rep', 'score', 'phone', 'uid'].every(k => Number.isFinite(o[k])) && ['sup', 'list', 'orders', 'ads', 'th', 'tx', 'posts', 'trends', 'notes', 'parcels', 'pend', 'days', 'disputes'].every(k => Array.isArray(o[k])) && o.chase && o.next && o.day && PHONES[o.phone - 1];
-    return ok ? o : null;
+    return ok ? fixSave(o) : null;
   } catch (e) { return null; }
 }

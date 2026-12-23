@@ -44,7 +44,7 @@ h1,h2,h3,p{margin:0}
 .c{background:var(--card);border-radius:16px;padding:14px}
 button.c{width:100%;display:block}
 .row{display:flex;align-items:center;gap:12px}.row>.g{flex:1}
-.pic{background:radial-gradient(circle at 50% 35%,#3b3a38,#232324);width:52px;height:52px;border-radius:13px;display:grid;place-items:center;font-size:28px;flex:none;line-height:1}
+.pic svg{width:86%;height:86%;display:block}.pic{background:radial-gradient(circle at 50% 35%,#3b3a38,#232324);width:52px;height:52px;border-radius:13px;display:grid;place-items:center;font-size:28px;flex:none;line-height:1}
 .t{font-weight:700;font-size:17px;line-height:1.25}.s{color:var(--mute);font-size:14.5px;line-height:1.35}.n{font-variant-numeric:tabular-nums;font-weight:700}
 .good{color:var(--good)}.bad{color:var(--bad)}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 14px;border-radius:13px;font-weight:750;font-size:16px;background:var(--a);color:var(--on);width:100%;text-align:center}
@@ -145,3 +145,5 @@ textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;width:100%;backgrou
 .wide #banners{left:auto;right:20px;top:76px;width:350px}.wide #toast{left:50%;right:auto;transform:translateX(-50%);bottom:30px;max-width:460px}
 .wide #call{inset:auto 24px 24px auto;width:380px;min-height:380px;border-radius:24px;border:1px solid #4a4336;padding:40px 24px 24px;box-shadow:0 20px 60px #000b}
 .wide #lock .nt,.wide #lock .go{width:420px;margin-left:auto;margin-right:auto}
+.pic{width:60px;height:60px}.grid .pic{width:78px;height:78px}.wide .grid .pic{width:92px;height:92px}
+.post .art svg{width:210px;height:210px;display:block}
