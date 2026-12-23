@@ -50,9 +50,9 @@ const PHONES = [
   { n: 'Flagship', cost: 9000, list: 10, ads: 12, bill: 180, d: '10 products, 12 ads, faster payouts.' }
 ];
 const PLATFORMS = {
-  buzz: { n: 'Buzz', d: 'Young crowd. Best for things on the way up.', f: d => .55 + d * .42 },
-  glimpse: { n: 'Glimpse', d: 'Broad crowd. Decent for anything.', f: () => .95 },
-  findly: { n: 'Findly', d: 'People already searching. Steady, even when hype fades.', f: d => 1.2 - d * .12 }
+  buzz: { n: 'Social media', d: 'Young crowd. Best for things on the way up.', f: d => .55 + d * .42 },
+  glimpse: { n: 'Video ads', d: 'Broad crowd. Decent for anything.', f: () => .95 },
+  findly: { n: 'Search ads', d: 'People already searching. Steady, even when hype fades.', f: d => 1.2 - d * .12 }
 };
 const STYLES = { demo: 'Show it working', meme: 'Make it funny', deal: 'Push the discount' };
 const ANGLES = {
@@ -284,16 +284,16 @@ function deliver(o) {
   }
 }
 function lose(o) {
-  o.st = 'lost'; o.end = S.t; hooks.note('TrackIt', `Parcel #${o.id} to ${o.place} is lost.`, 'track'); hooks.sfx('bad');
+  o.st = 'lost'; o.end = S.t; hooks.note('Deliveries', `Parcel #${o.id} to ${o.place} is lost.`, 'track'); hooks.sfx('bad');
   say('c' + o.id, o.who, `My ${P[o.p].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} never showed up (order #${o.id}). Can I get a refund?`, { ask: [{ l: 'Full refund', say: 'Sorry about that. Full refund is on its way.', a: 'refund' }, { l: 'Offer half back', say: 'Would half your money back make it right?', a: 'half' }, { l: 'Send tracking proof', say: 'Tracking shows it was delivered. Here’s the proof.', a: 'proof' }], exp: 150, def: 'ignore', d: { o: o.id, amt: r2(o.price * o.q), l: o.l, kind: 'lost' } });
 }
 function sample(sid, pid) { const s = S.sup.find(x => x.id === sid), c = charge('s' + sid, unitCost(s, pid), s.name + ' sample', 'order', sid); if (!c.ok) return { ...c, site: c.need ? 's' + sid : null }; s.sampled = 1; S.parcels.push({ id: uid(), kind: 'sample', s: sid, p: pid, t0: S.t, eta: ZTIME[zone(s.city, 'sydney')] * .6, from: s.city, ghost: s.act === 'ghost' }); if (s.act === 'ghost') s.vanish = s.vanish || S.t + R(150, 220); else if (s.act === 'skim') s.skim = s.skim || S.t + R(90, 150); return { ok: true }; }
-function report(sid) { const s = S.sup.find(x => x.id === sid); if (s.type !== 'honest') { s.gone = true; if (s.act === 'ghost') vanish(s); S.rep = clamp(S.rep + 3, 0, 100); S.cash += 25; tx('SourceHub scam bounty', -25, 'in', 'other'); return true; } s.trust = 0; s.off = 0; S.rep = clamp(S.rep - 2, 0, 100); return false; }
+function report(sid) { const s = S.sup.find(x => x.id === sid); if (s.type !== 'honest') { s.gone = true; if (s.act === 'ghost') vanish(s); S.rep = clamp(S.rep + 3, 0, 100); S.cash += 25; tx('Scam report bounty', -25, 'in', 'other'); return true; } s.trust = 0; s.off = 0; S.rep = clamp(S.rep - 2, 0, 100); return false; }
 function vanish(s) {
   s.gone = true; const os = S.orders.filter(o => o.s === s.id && o.st === 'ship'); S.parcels = S.parcels.filter(p => !(p.s === s.id && p.ghost));
   if (os.length) { const n = os.reduce((a, o) => a + o.q, 0), sum = os.reduce((a, o) => a + o.price * o.q, 0); os.forEach(o => o.st = 'stuck');
     say('g' + s.id, 'Store Support', `${s.name} has deleted its account. ${n} order${n > 1 ? 's' : ''} you paid for never shipped, and customers are waiting. What do you want to do?`, { k: 's', ask: [{ l: `Refund everyone (${money(sum)})`, a: 'ghostrefund' }, { l: 'Keep the orders and re-ship them', a: 'ghostre' }], exp: 150, def: 'ghostignore', d: { os: os.map(o => o.id) } }); }
-  else hooks.note('SourceHub', `${s.name} no longer exists.`, 'hub');
+  else hooks.note('Suppliers', `${s.name} no longer exists.`, 'hub');
 }
 
 /* ---------- ads ---------- */
@@ -356,9 +356,9 @@ function tick(dt) {
     const l = S.list.find(x => x.id === a.l); if (!l || !l.live) { a.on = false; continue; }
     const sp = a.b / DAY * dt; a.owed += sp; a.spend += sp; a.acc += sp * adEffect(a) / cpa0(P[l.p]);
     a.gate = a.gate || R(.6, 1.4); if (a.acc >= a.gate && t > (a.wait || 0)) { const q = Math.max(1, Math.floor(a.acc + .4)); a.acc = 0; a.gate = R(.6, 1.4); a.wait = t + 8 + S.ads.filter(x => x.on).length * 2; newOrder(l, q, a); }
-    if (a.owed >= Math.max(2, a.b / 6)) { const c = charge('ads', a.owed, 'AdDeck', 'ads'); a.owed = 0; if (!c.ok) { a.on = false; hooks.note('AdDeck', 'Ad paused. ' + c.why, 'ads'); hooks.sfx('bad'); } }
+    if (a.owed >= Math.max(2, a.b / 6)) { const c = charge('ads', a.owed, 'Ads', 'ads'); a.owed = 0; if (!c.ok) { a.on = false; hooks.note('Ads', 'Ad paused. ' + c.why, 'ads'); hooks.sfx('bad'); } }
   }
-  if (t > N.viral) { N.viral = t + R(500, 900); const l = S.list.filter(x => x.live && x.sold > 2 && trendOf(x.p).d > .9)[0]; if (l) { S.viral = { l: l.id, end: t + 50 }; hooks.note('Buzz', `Your ${P[l.p].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} just went viral. Check your supplier’s stock!`, 'store', 'orders'); hooks.sfx('good'); } }
+  if (t > N.viral) { N.viral = t + R(500, 900); const l = S.list.filter(x => x.live && x.sold > 2 && trendOf(x.p).d > .9)[0]; if (l) { S.viral = { l: l.id, end: t + 50 }; hooks.note('Trends', `Your ${P[l.p].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} just went viral. Check your supplier’s stock!`, 'store', 'orders'); hooks.sfx('good'); } }
   if (S.viral && t > S.viral.end) S.viral = null;
   // parcels
   for (const o of S.orders) {
