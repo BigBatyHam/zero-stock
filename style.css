@@ -147,3 +147,4 @@ textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;width:100%;backgrou
 .wide #lock .nt,.wide #lock .go{width:420px;margin-left:auto;margin-right:auto}
 .pic{width:60px;height:60px}.grid .pic{width:78px;height:78px}.wide .grid .pic{width:92px;height:92px}
 .post .art svg{width:210px;height:210px;display:block}
+@media(max-height:760px){.sheet:has(.pad){gap:8px;padding-top:14px}.sheet:has(.pad) h2{font-size:23px}.pad{gap:5px}.pad button{height:40px}.sheet:has(.pad) .btn{min-height:44px}.fld{padding:4px 12px}.fld b{font-size:18px;min-height:24px}.cc.mini{gap:5px;padding:9px 16px}.sheet:has(.pad) .seg .opt{padding:7px 6px}}
