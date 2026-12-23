@@ -34,7 +34,8 @@ const CITY = {
 const SUBURBS = ['Parramatta', 'Bondi', 'Penrith', 'Blacktown', 'Cronulla', 'Liverpool', 'Manly', 'Bankstown', 'Newtown', 'Castle Hill', 'Campbelltown', 'Chatswood'];
 const isOz = a => a[0] !== 'x';
 const zone = (from, to) => { const a = CITY[from][3], b = CITY[to][3]; return a === b ? 'local' : isOz(a) && isOz(b) ? 'state' : 'intl'; };
-const ZTIME = { local: 60, state: 145, intl: 300 };
+const MAXTRIP = 60;                    // no delivery ever takes longer than this
+const ZTIME = { local: 15, state: 30, intl: 50 };
 const ZNAME = { local: 'Local', state: 'Interstate', intl: 'Overseas' };
 
 const LEVELS = [
@@ -218,7 +219,7 @@ function decide() {
   if (caught) { S.score = clamp(S.score - 45, 300, 850); hooks.note('Hamza Express', 'Application declined. The income you gave didn’t match your account.', 'bank'); hooks.sfx('bad'); return; }
   if (a.kind === 'credit' && S.score < (a.truth ? L.score : L.score - 60)) { S.score -= 5; hooks.note('Hamza Express', `Declined. ${L.n} credit needs a score of ${L.score}. Yours is ${Math.round(S.score)}.`, 'bank'); hooks.sfx('bad'); return; }
   if (!S.debit) { S.debit = newNum(0); hooks.note('Hamza Express', 'Approved! Your Starter debit card is ready to use.', 'bank'); hooks.sfx('good'); return; }
-  S.parcels.push({ id: uid(), kind: a.kind, lvl: a.lvl, t0: S.t, eta: 45, from: 'melbourne' });
+  S.parcels.push({ id: uid(), kind: a.kind, lvl: a.lvl, t0: S.t, eta: 30, from: 'melbourne' });
   hooks.note('Hamza Express', `Approved! Your ${L.n} ${a.kind} card is in the post.`, 'track'); hooks.sfx('good');
 }
 function activate(kind, lvl) {
@@ -262,15 +263,15 @@ function ship(o) {
   if ((s.prod[o.p] || 0) < o.q) return { ok: false, why: `${s.name} only has ${Math.floor(s.prod[o.p] || 0)} left. Wait, or switch supplier.`, sup: l.id };
   const c = charge('s' + s.id, unitCost(s, o.p) * o.q, s.name, 'order', s.id); if (!c.ok) return { ...c, site: c.need ? 's' + s.id : null };
   s.prod[o.p] -= o.q; s.orders += o.q; s.trust = Math.min(6, s.trust + .12 * Math.min(o.q, 5));
-  const z = zone(s.city, o.city); o.s = s.id; o.from = s.city; o.st = 'ship'; o.ts = S.t; o.z = z; o.eta = ZTIME[z] * R(.88, 1.12); o.cost = c.amt; o.qual = s.q;
-  if (s.act === 'ghost') { o.ghost = 1; s.vanish = s.vanish || S.t + R(110, 170); }
-  else { if (s.act === 'skim') s.skim = s.skim || S.t + R(80, 140); if (chance(.05)) { o.late = 1; o.eta *= 1.6; } else if (chance(.022)) o.lost = 1; }
+  const z = zone(s.city, o.city); o.s = s.id; o.from = s.city; o.st = 'ship'; o.ts = S.t; o.z = z; o.eta = Math.min(MAXTRIP, ZTIME[z] * R(.88, 1.12)); o.cost = c.amt; o.qual = s.q;
+  if (s.act === 'ghost') { o.ghost = 1; s.vanish = s.vanish || S.t + R(70, 100); }
+  else { if (s.act === 'skim') s.skim = s.skim || S.t + R(80, 140); if (chance(.05)) { o.late = 1; o.eta = Math.min(MAXTRIP, o.eta * 1.6); } else if (chance(.022)) o.lost = 1; }
   S.task.ship = 1; return { ok: true };
 }
 function shipAll() { let n = 0, bad = null; for (const o of S.orders) if (o.st === 'new') { const r = ship(o); if (r.ok) n++; else if (r.why) { bad = r; if (r.site) break; } } return { n, bad }; }
 function deliver(o) {
   o.st = 'done'; o.end = S.t; const l = S.list.find(x => x.id === o.l); const p = P[o.p], a = l ? l.angle : 'honest';
-  let late = Math.max(0, (S.t - o.t0 - 190) / 120); if (a === 'honest') late *= .5; if (a === 'hide') late *= 1.9;
+  let late = Math.max(0, (S.t - o.ts - 32) / 20) + Math.max(0, (o.ts - o.t0 - 60) / 90); if (a === 'honest') late *= .5; if (a === 'hide') late *= 1.9;
   const sc = clamp(2.25 + 3 * o.qual + R(-.7, .7) - late * 1.15 - Math.max(0, o.price / p.hi - 1) * 2 - (a === 'hype' ? (1 - o.qual) * 2 : 0), 1, 5);
   const st = Math.round(sc); o.stars = st; S.task.deliver = 1;
   if (l) { const n = Math.min(o.q, 6); l.stars += st * n; l.revs += n; }
@@ -287,7 +288,7 @@ function lose(o) {
   o.st = 'lost'; o.end = S.t; hooks.note('Deliveries', `Parcel #${o.id} to ${o.place} is lost.`, 'track'); hooks.sfx('bad');
   say('c' + o.id, o.who, `My ${P[o.p].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())} never showed up (order #${o.id}). Can I get a refund?`, { ask: [{ l: 'Full refund', say: 'Sorry about that. Full refund is on its way.', a: 'refund' }, { l: 'Offer half back', say: 'Would half your money back make it right?', a: 'half' }, { l: 'Send tracking proof', say: 'Tracking shows it was delivered. Here’s the proof.', a: 'proof' }], exp: 150, def: 'ignore', d: { o: o.id, amt: r2(o.price * o.q), l: o.l, kind: 'lost' } });
 }
-function sample(sid, pid) { const s = S.sup.find(x => x.id === sid), c = charge('s' + sid, unitCost(s, pid), s.name + ' sample', 'order', sid); if (!c.ok) return { ...c, site: c.need ? 's' + sid : null }; s.sampled = 1; S.parcels.push({ id: uid(), kind: 'sample', s: sid, p: pid, t0: S.t, eta: ZTIME[zone(s.city, 'sydney')] * .6, from: s.city, ghost: s.act === 'ghost' }); if (s.act === 'ghost') s.vanish = s.vanish || S.t + R(150, 220); else if (s.act === 'skim') s.skim = s.skim || S.t + R(90, 150); return { ok: true }; }
+function sample(sid, pid) { const s = S.sup.find(x => x.id === sid), c = charge('s' + sid, unitCost(s, pid), s.name + ' sample', 'order', sid); if (!c.ok) return { ...c, site: c.need ? 's' + sid : null }; s.sampled = 1; S.parcels.push({ id: uid(), kind: 'sample', s: sid, p: pid, t0: S.t, eta: ZTIME[zone(s.city, 'sydney')] * .6, from: s.city, ghost: s.act === 'ghost' }); if (s.act === 'ghost') s.vanish = s.vanish || S.t + R(70, 110); else if (s.act === 'skim') s.skim = s.skim || S.t + R(90, 150); return { ok: true }; }
 function report(sid) { const s = S.sup.find(x => x.id === sid); if (s.type !== 'honest') { s.gone = true; if (s.act === 'ghost') vanish(s); S.rep = clamp(S.rep + 3, 0, 100); S.cash += 25; tx('Scam report bounty', -25, 'in', 'other'); return true; } s.trust = 0; s.off = 0; S.rep = clamp(S.rep - 2, 0, 100); return false; }
 function vanish(s) {
   s.gone = true; const os = S.orders.filter(o => o.s === s.id && o.st === 'ship'); S.parcels = S.parcels.filter(p => !(p.s === s.id && p.ghost));
@@ -401,4 +402,4 @@ function steal(site, n, sid) {
 }
 const grade = q => q > .82 ? 'excellent quality' : q > .68 ? 'good quality' : q > .55 ? 'average quality' : 'poor quality';
 const pushSave = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { S = s; return true; } } catch (e) {} return false; }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { S = s; for (const o of [...S.orders, ...S.parcels]) if (o.eta > MAXTRIP) o.eta = MAXTRIP; return true; } } catch (e) {} return false; }
