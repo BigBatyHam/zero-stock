@@ -125,7 +125,7 @@ const V = {
 
 /* ---------- sheets ---------- */
 const MINI = { card: 'linear-gradient(135deg,#3f7078,#17343a)', gift: 'linear-gradient(135deg,#ff8f6b,#c22f3d)' };
-const pays = (amt, a) => payOptions(amt).map(o => `<button class="pay ${o.no ? 'no' : ''}" data-a="${a}:${o.id}"><span class="mini" style="background:${MINI[o.id] || 'linear-gradient(135deg,#b59cff,#5a34b8)'}"></span><div class="g"><h3>${o.n}</h3><p>${o.no || o.sub}</p></div><span class="tag ${o.heat > 4 ? 'b' : ''}">${o.heat < 1 ? 'Barely any' : '+' + Math.round(o.heat)} Heat</span></button>`).join('');
+const pays = (amt, a) => payOptions(amt).map(o => `<button class="pay ${o.no ? 'no' : ''}" data-a="${a}:${o.id}"><span class="mini" style="background:${MINI[o.id] || 'linear-gradient(135deg,#b59cff,#5a34b8)'}"></span><div class="g"><h3>${o.n}</h3><p>${o.no || o.sub}</p></div><span class="tag ${o.id === 'card' ? 'b' : ''}">${o.heat * HEAT.up < 1 ? 'Barely any' : '+' + Math.round(o.heat * HEAT.up)} Heat</span></button>`).join('');
 function sheetHTML() {
   const s = U.sheet; if (!s) return ''; const shut = (x = 'Close') => btn('close', x, 'w'), G = '<div class="grab"></div>';
   if (s.k === 'deal') { const d = S.deal; if (!d) return `${G}<h1>The deal is gone</h1><p class="lead">There’s always another one.</p>${shut()}`; return `${G}<div class="hero">${pack(d.p)}<div class="g"><h1>${qn(d.n, d.p)}</h1><p class="lead">${d.from} needs it gone. ${pct(d.q)} quality.</p><span class="num">${money(d.v)}</span></div></div>${bar(d.end, d.st)}<p class="lead" style="margin-top:7px">${left(d.end)} left</p><h2>Pay with</h2>${pays(d.v, 'payDeal')}${shut('Pass')}`; }

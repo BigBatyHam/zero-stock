@@ -55,6 +55,9 @@ const ROLES = {
   acct: { n: 'Accountant', hire: 700, wage: 90, d: 'Keeps the laundry running by itself and takes a smaller cut.' },
   lawyer: { n: 'Lawyer', hire: 1200, wage: 140, d: 'Cools Heat faster and can stop a raid, for a price.' }
 };
+/* The Heat dials. up: how hard everything pushes Heat (1 = the original speed). cool: points lost per second.
+   ease: extra cooling for every point of Heat, so it drops faster the higher it is. low: extra while laying low. */
+const HEAT = { up: .35, cool: .03, ease: .0045, low: 1.1 };
 const REGIONS = [
   { id: 'asia', n: 'Asia', lon: 108, lat: 28, mult: 1.0, border: .16, like: ['cig', 'vape', 'meth'] },
   { id: 'oce', n: 'Pacific', lon: 172, lat: -41, mult: 1.25, border: .2, like: ['cig', 'meth'] },
@@ -162,7 +165,7 @@ function act(a, d, o) {
     case 'noraise': { const c = has(d.r); if (c) c.loy -= 15; return 'Right. Good to know.'; }
   }
 }
-const addHeat = n => { S.heat = clamp(S.heat + n, 0, 100); }, addRep = n => { S.rep = clamp(S.rep + n, 0, 100); };
+const addHeat = n => { S.heat = clamp(S.heat + n * HEAT.up, 0, 100); }, addRep = n => { S.rep = clamp(S.rep + n, 0, 100); };
 function earn(v) { S.dirty += v; S.earned += v; S.today += v; }
 function tx(x, v) { S.tx.unshift({ x, v, t: S.t }); S.tx.length = Math.min(S.tx.length, 25); }
 
@@ -326,9 +329,9 @@ function regular() {
 /* ---------- raid ---------- */
 function raidAct(a) {
   if (!S.raid) return; const lose = () => { for (const p in S.stock) S.stock[p].n = 0; S.out = []; S.inn = []; S.orders = []; };
-  if (a === 'run') { lose(); S.dirty = Math.round(S.dirty * .7); S.heat = 32; S.raid = null; hooks.toast('You got out. The stock didn’t.'); }
-  else if (a === 'law') { const c = lawCost(); if (!has('lawyer') || !spend(c)) return; tx('Lawyer', -c); S.heat = 42; S.raid = null; hooks.toast('The warrant had a mistake in it. Funny that.'); }
-  else if (chance(.35)) { S.heat = 50; S.raid = null; hooks.toast('Wrong unit. They raided next door.'); } else { S.raid = null; finish('bust'); }
+  if (a === 'run') { lose(); S.dirty = Math.round(S.dirty * .7); S.heat = 12; S.raid = null; hooks.toast('You got out. The stock didn’t.'); }
+  else if (a === 'law') { const c = lawCost(); if (!has('lawyer') || !spend(c)) return; tx('Lawyer', -c); S.heat = 20; S.raid = null; hooks.toast('The warrant had a mistake in it. Funny that.'); }
+  else if (chance(.35)) { S.heat = 30; S.raid = null; hooks.toast('Wrong unit. They raided next door.'); } else { S.raid = null; finish('bust'); }
 }
 const lawCost = () => Math.max(500, Math.round(S.clean * .25));
 
@@ -337,7 +340,7 @@ function tick(dt) {
   if (!S || !S.run) return; const d0 = day(); S.t += dt;
   if (S.raid) { if (S.t > S.raid.end) { S.raid = null; finish('bust'); } return; }
   // heat
-  S.heat = clamp(S.heat - dt * (.062 + (S.open ? 0 : .3)) * (has('lawyer') ? 1.35 : 1), 0, 100);
+  S.heat = clamp(S.heat - dt * (HEAT.cool + S.heat * HEAT.ease + (S.open ? 0 : HEAT.low)) * (has('lawyer') ? 1.35 : 1), 0, 100);
   if (S.heat >= 85) { S.raid = { from: S.t, end: S.t + 25 }; S.raids++; hooks.sfx('raid'); return; }
   const st = stage(); if (st !== S.st) { if (st > (S.st || 0)) { hooks.note('Heat: ' + STAGES[st].n, STAGES[st].x, 'home'); hooks.sfx('bad'); } S.st = st; }
   if (st >= 3) { if (S.acc.length && chance(dt * .012)) freeze(pick(S.acc)); if (S.cardLock < S.t && chance(dt * .005)) { S.cardLock = S.t + 60; hooks.note('Card frozen', 'Your bank wants to “ask a few questions”. One minute.', 'bank'); } }
