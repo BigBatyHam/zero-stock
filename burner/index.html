@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Burner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="A fictional black market game played on a phone inside your phone.">
+<meta name="theme-color" content="#4a412a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Burner">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="phone">
+  <div id="status"></div>
+  <main id="screen"></main>
+  <nav id="nav"><button data-a="home" aria-label="Home screen"><i></i></button></nav>
+  <div id="banners" aria-live="polite"></div>
+  <div id="sheet" hidden></div>
+  <div id="over" hidden></div>
+  <div id="toast" role="status"></div>
+</div>
+<script src="sim.js"></script>
+<script src="map.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
