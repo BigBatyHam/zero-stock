@@ -11,6 +11,7 @@ It works offline after the first visit. Progress is saved on each device.
 
 ## Files
 - `sim.js`: the rules. Products, levels, cards, crew and regions are in tables near the top.
+- `more.js`: Vale, daily cards, jobs, rival bosses and ads. `play.js`: the mini-games.
 - `ui.js`: every app and screen. `style.css`: how it looks.
 - `art.js`: every picture (city, packs, icons, faces). All brands are invented. `map.js`: the world map.
 - `archivo.woff2`: the typeface, Archivo, under the SIL Open Font License.

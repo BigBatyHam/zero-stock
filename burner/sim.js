@@ -38,7 +38,8 @@ const CARDS = [
   { n: 'Starter', need: 0, lim: 250 }, { n: 'Silver', need: 800, lim: 1500 }, { n: 'Gold', need: 8000, lim: 10000 },
   { n: 'Platinum', need: 80000, lim: 60000 }, { n: 'Black', need: 600000, lim: 400000 }
 ];
-const PHONES = [{ n: 'Burner phone', slots: 3, cost: 0 }, { n: 'Second-hand phone', slots: 5, cost: 350 }, { n: 'Encrypted phone', slots: 8, cost: 5000 }];
+// q: how many orders can wait at once. reach: more customers find you
+const PHONES = [{ n: 'Burner phone', q: 14, reach: 1, cost: 0 }, { n: 'Second-hand phone', q: 22, reach: 1.2, cost: 350 }, { n: 'Encrypted phone', q: 36, reach: 1.45, cost: 5000 }];
 const FRONTS = [
   { n: 'Coin laundry', cap: 300, t: 18, cut: .25, cost: 0 }, { n: 'Kebab shop', cap: 3000, t: 20, cut: .2, cost: 350 },
   { n: 'Gaming lounge', cap: 25000, t: 24, cut: .15, cost: 4000 }, { n: 'Nightclub', cap: 300000, t: 28, cut: .12, cost: 45000 }
@@ -128,7 +129,7 @@ function upgradeSave() {
   for (const p of PRODUCTS) if (!S.stock[p.id]) { S.stock[p.id] = { n: 0, q: 0 }; S.tr[p.id] = { v: 1, to: 1, end: 0 }; }
   for (const [n, , , , ps] of BASE_SUP) { const s = S.sup.find(x => x.n === n && x.type === 'ok'); if (s) for (const p of ps) if (s.ps[p] === undefined) s.ps[p] = RI(...L().stock); }
 }
-const price = (s, p) => r2(P[p].cost * s.m * (1 - s.off) * (1 - Math.min(.1, s.trust * .01)) * (.92 + .08 * S.tr[p].v));
+const price = (s, p) => r2((mod('clear') ? .7 : 1) * P[p].cost * s.m * (1 - s.off) * (1 - Math.min(.1, s.trust * .01)) * (.92 + .08 * S.tr[p].v));
 
 /* ---------- messages ---------- */
 function say(id, name, x, o = {}) {
@@ -165,7 +166,7 @@ function act(a, d, o) {
     case 'noraise': { const c = has(d.r); if (c) c.loy -= 15; return 'Right. Good to know.'; }
   }
 }
-const addHeat = n => { S.heat = clamp(S.heat + n * HEAT.up, 0, 100); }, addRep = n => { S.rep = clamp(S.rep + n, 0, 100); };
+const addHeat = n => { S.heat = clamp(S.heat + (n > 0 && mod('blackout') ? 0 : n * (mod('payday') ? 2 : 1)) * HEAT.up, 0, 100); }, addRep = n => { S.rep = clamp(S.rep + n * (n > 0 && mod('vip') ? 3 : 1), 0, 100); };
 function earn(v) { S.dirty += v; S.earned += v; S.today += v; }
 function tx(x, v) { S.tx.unshift({ x, v, t: S.t }); S.tx.length = Math.min(S.tx.length, 25); }
 
@@ -181,9 +182,9 @@ function pay(id, amt, what) {
   const o = payOptions(amt).find(x => x.id === id); if (!o || o.no) { hooks.toast(o ? o.no : 'That account is gone'); return false; }
   if (id === 'card') { S.clean -= amt; tx(what, -amt); } else if (id === 'gift') S.gift -= amt;
   else { const a = S.acc.find(x => x.id === id); a.bal -= amt; a.risk = clamp(a.risk + (has('hacker') ? .5 : 1) * (.025 + .07 * amt / L().acct), 0, .95); if (chance(a.risk * a.risk * (.25 + S.heat / 130))) freeze(a); }
-  addHeat(o.heat); return true;
+  addHeat(o.heat); track('m', o.id === 'card' || o.id === 'gift' ? o.id : o.n); return true;
 }
-function freeze(a) { S.acc = S.acc.filter(x => x !== a); hooks.note('Account frozen', a.n + ' was shut down with ' + money(a.bal) + ' inside.', 'bank'); hooks.sfx('bad'); }
+function freeze(a) { S.acc = S.acc.filter(x => x !== a); if (a.bal > 20) { addJob({ k: 'hack', d: 2, rec: a.bal, n1: 'Save the ' + a.n + ' account', x: money(a.bal) + ' is stuck inside. Get it out before they close it.', end: S.t + 80 }); hooks.note('Account frozen', a.n + ' has ' + money(a.bal) + ' stuck inside. Hack it back in Jobs.', 'jobs'); hooks.sfx('bad'); return; } hooks.note('Account frozen', a.n + ' was shut down with ' + money(a.bal) + ' inside.', 'bank'); hooks.sfx('bad'); }
 function buyGift(v) { const c = Math.round(v * 1.1); if (S.gift + v > L().gift) return hooks.toast('You can only hold ' + money(L().gift) + ' at this level.'); if (S.dirty < c) return hooks.toast('You need ' + money(c) + ' dirty cash.'); S.dirty -= c; S.gift += v; hooks.sfx('ok'); mark('gift'); }
 function buyId() { const c = L().id; if (S.dirty < c) return hooks.toast('You need ' + money(c) + ' dirty cash.'); S.dirty -= c; S.ids.push({ id: uid(), n: pick(NAMES) + ' ' + pick(['Walsh', 'Tran', 'Kelly', 'Haddad', 'Novak', 'Singh', 'Moss', 'Reid']), uses: 0 }); hooks.sfx('ok'); }
 function openAcc() {
@@ -198,9 +199,9 @@ function buy(sid, p, n, method, deal) {
   const s = sup(sid), amt = deal ? deal.v : Math.ceil(price(s, p) * n);
   if (deal ? S.t > deal.end : !(n > 0) || s.ps[p] < n) { hooks.toast(deal ? 'Too slow. The deal is gone.' : 'They don’t have that many.'); return false; }
   if (!pay(method, amt, (deal ? deal.from : s.n) + ', ' + qn(n, p))) return false;
-  if (!deal) { s.ps[p] -= n; if (s.type === 'cop') { addHeat(method === 'card' ? 28 : 15); s.sting = 1; } else if (s.type === 'ok') { s.trust = Math.min(10, s.trust + 1); } s.off = 0; }
+  if (!deal) { s.ps[p] -= n; if (s.type === 'cop') { addHeat(method === 'card' ? 28 : 15); s.sting = 1; } else if (s.type === 'ok') { track('s', s.n); s.trust = Math.min(10, s.trust + 1); } s.off = 0; }
   const z = deal ? 'Local' : s.z, t = ZT[z] * R(.9, 1.1);
-  S.inn.push({ id: uid(), p, n, q: deal ? deal.q : s.q, who: deal ? deal.from : s.n, from: S.t, end: S.t + t, type: deal ? 'ok' : s.type, z, amt, sid });
+  S.inn.push({ id: uid(), p, n, q: (deal ? deal.q : s.q) - (mod('clear') && !deal ? .08 : 0), who: deal ? deal.from : s.n, from: S.t, end: S.t + t, type: deal ? 'ok' : s.type, z, amt, sid });
   hooks.sfx('ok'); mark('buy'); return true;
 }
 function sample(sid) {
@@ -218,32 +219,33 @@ function haggle(sid, off) {
 /* ---------- store ---------- */
 function binStock(p) { S.stock[p] = { n: 0, q: 0 }; hooks.toast('Binned. Better than selling it.'); }
 const listed = () => Object.keys(S.list);
-function toggleList(p) { if (S.list[p]) delete S.list[p]; else { if (listed().length >= phone().slots) return hooks.toast('Your phone can only run ' + phone().slots + ' listings.'); S.list[p] = { x: 1 }; mark('list'); } hooks.sfx('tap'); }
+function toggleList(p) { if (S.list[p]) delete S.list[p]; else { S.list[p] = { x: 1 }; mark('list'); } hooks.sfx('tap'); }
 function setPrice(p, d) { S.list[p].x = clamp(r2(S.list[p].x + d), .6, 1.7); hooks.sfx('tap'); }
 const ask = p => Math.max(1, Math.round(P[p].hi * S.list[p].x));
 const dropF = p => !S.drop || S.drop.p !== p ? 1 : S.t < S.drop.end ? 2.2 : .35;
 const demand = p => S.tr[p].v * dropF(p) * (p === 'mdma' ? (['Fri', 'Sat'].includes(dow()) ? 1.8 : .75) : 1);
 function rate(p) {
   const x = S.list[p].x, f = x <= 1 ? 1 + (1 - x) * 1.1 : Math.max(0, 1 - (x - 1) * 1.35);
-  return .115 * [0, 1, 1.15, 1.25, 1.35][S.lvl] * (.45 + S.rep / 110) * demand(p) * f * (S.slow ? S.slow.f : 1) / Math.sqrt(Math.max(1, listed().length * .8));
+  return .115 * [0, 1, 1.15, 1.25, 1.35][S.lvl] * (.45 + S.rep / 110) * demand(p) * f * (S.slow ? S.slow.f : 1) * (mod('viral') ? 2 : 1) * (mod('ghost') ? .5 : 1) * (1 + .03 * mine()) * phone().reach * adBoost(p) / Math.sqrt(Math.max(1, listed().length * .8));
 }
 function newOrder(p) {
   const n = RI(...L().units), cop = chance([0, .06, .12, .18, .2][stage()]) && S.earned > 300, far = S.lvl > 2 ? chance(.6) : false;
   S.orders.push({ id: uid(), p, n, v: ask(p) * n, who: pick(NAMES), to: far ? pick(STATES) : pick(SUBURBS), far, cop, note: cop ? pick(COPNOTE) : pick(OKNOTE), from: S.t, end: S.t + 110 });
-  hooks.sfx('order');
+  if (adOn()) S.m.ad.n++; hooks.sfx('order');
 }
 function ship(id) {
   const o = S.orders.find(x => x.id === id); if (!o) return false; const st = S.stock[o.p]; if (st.n < o.n) { hooks.toast('Not enough ' + low(o.p) + ' in stock.'); return false; }
-  st.n -= o.n; S.orders = S.orders.filter(x => x !== o); const t = (o.far ? 34 : 14) * R(.85, 1.2) * (has('driver') ? .6 : 1);
+  st.n -= o.n; S.orders = S.orders.filter(x => x !== o); const t = (o.far ? 34 : 14) * R(.85, 1.2) * (has('driver') ? .6 : 1) * (mod('blackout') ? 2 : 1) * (mod('fast') ? .5 : 1);
   S.out.push({ ...o, q: st.q, from: S.t, end: S.t + t }); mark('ship'); return true;
 }
 function block(id) { const o = S.orders.find(x => x.id === id); if (!o) return; S.orders = S.orders.filter(x => x !== o); if (o.cop) { hooks.toast('Good call. That was a cop.'); addRep(1); } else { hooks.toast(o.who + ' was a real customer.'); addRep(-.5); } }
 function shipAll() { let k = 0; for (const o of [...S.orders]) if (S.stock[o.p].n >= o.n && !(o.note && COPNOTE.includes(o.note)) && ship(o.id)) k++; const odd = S.orders.filter(o => COPNOTE.includes(o.note)).length; hooks.toast(k ? 'Sent ' + k + '.' + (odd ? ' Left the odd ones for you.' : '') : odd ? 'Only odd ones left. Check them yourself.' : 'Nothing you have stock for.'); if (k) hooks.sfx('ok'); }
 const seize = (bulk) => { const s = stage(); return s < 2 ? (s ? .015 : .003) * bulk : [0, 0, .09, .15, .2][s] * bulk * (has('driver') ? .6 : 1); };
 function arrive(o) {
-  if (chance(seize(P[o.p].bulk))) { addHeat(1.5); addRep(-1); hooks.note('Parcel seized', qn(o.n, o.p) + ' to ' + o.to + ' never made it.', 'orders'); hooks.sfx('bad'); return; }
-  if (o.cop) { addHeat(11); hooks.note('That was a cop', o.who + ' was undercover. Heat is up.', 'orders'); hooks.sfx('bad'); return; }
-  earn(o.v); S.sold += o.n; hooks.sfx('cash'); mark('sell');
+  if (mod('double') && chance(.25)) { hooks.note('Parcel went missing', 'Double or nothing. That one was nothing.', 'orders'); hooks.sfx('bad'); return; }
+  if (chance(seize(P[o.p].bulk) + (mod('fast') ? .06 : 0))) { addHeat(1.5); addRep(-1); hooks.note('Parcel seized', qn(o.n, o.p) + ' to ' + o.to + ' never made it.', 'orders'); hooks.sfx('bad'); return; }
+  if (o.cop) { addHeat(mod('leave') ? 22 : 11); hooks.note('That was a cop', o.who + ' was undercover. Heat is up.', 'orders'); hooks.sfx('bad'); return; }
+  earn(Math.round(o.v * (mod('double') ? 2 : 1) * (mod('payday') ? 1.4 : 1) * (mod('vip') ? .85 : 1))); S.sold += o.n; hooks.sfx('cash'); mark('sell'); track('p', o.p);
   addHeat(P[o.p].heat * Math.sqrt(o.n / ((L().units[0] + L().units[1]) / 2)) * (S.focus === o.p ? 2 : 1));
   addRep(o.q > .62 ? .22 + (o.q - .62) : -1.1 * (.75 - o.q)); if (chance((.95 - o.q) * .1)) { S.dirty = Math.max(0, S.dirty - o.v * .5); addRep(-1.2); hooks.toast(o.who + ' complained about quality. You refunded half.'); }
   if (o.p === 'meth') { addRep(-.35); for (const c of S.crew) c.loy -= .5; }
@@ -252,8 +254,8 @@ function arrive(o) {
 }
 
 /* ---------- laundry, crew, growth ---------- */
-const cut = () => Math.max(.06, front().cut - (has('acct') ? .05 : 0));
-function wash(v) { if (S.wash) return hooks.toast('A load is already running.'); v = Math.floor(Math.min(v, S.dirty, front().cap)); if (v < 1) return hooks.toast('No dirty cash to wash.'); S.dirty -= v; S.wash = { v, from: S.t, end: S.t + front().t }; hooks.sfx('ok'); }
+const cut = () => mod('soak') ? 0 : Math.max(.06, front().cut - (has('acct') ? .05 : 0));
+function wash(v) { if (S.wash) return hooks.toast('A load is already running.'); v = Math.floor(Math.min(v, S.dirty, front().cap)); if (v < 1) return hooks.toast('No dirty cash to wash.'); S.dirty -= v; S.wash = { v, from: S.t, end: S.t + front().t * (mod('soak') ? 2 : 1) }; hooks.sfx('ok'); }
 function spend(c) { if (S.clean < c) { hooks.toast('You need ' + money(c) + ' clean money.'); return false; } S.clean -= c; hooks.sfx('ok'); return true; }
 function upPhone() { const n = PHONES[S.phone + 1]; if (n && spend(n.cost)) { S.phone++; tx(n.n, -n.cost); } }
 function upFront() { const n = FRONTS[S.front + 1]; if (n && spend(n.cost)) { S.front++; tx(n.n, -n.cost); } }
@@ -296,7 +298,7 @@ function addFeed() {
 /* ---------- random events ---------- */
 function event() {
   const own = PRODUCTS.filter(p => p.lvl <= S.lvl), stk = own.filter(p => S.stock[p.id].n >= 8), bag = ['deal', 'deal', 'deal'];
-  if (stk.length && S.earned > 200) bag.push('bulk', 'bulk'); if (S.lvl > 2) bag.push('rival', 'rival'); if (S.lvl > 1 && !S.regular) bag.push('reg'); if (S.crew.length) bag.push('raise'); if (S.t > 100) bag.push('slang', 'slang'); if (S.t > 200 && !S.drop) bag.push('drop');
+  if (stk.length && S.earned > 200) bag.push('bulk', 'bulk'); if (S.lvl > 2 && alive().length) bag.push('rival', 'rival'); if (S.lvl > 1 && !S.regular) bag.push('reg'); if (S.crew.length) bag.push('raise'); if (S.t > 100) bag.push('slang', 'slang'); if (S.t > 200 && !S.drop) bag.push('drop');
   const e = pick(bag);
   if (e === 'deal') {
     const p = pick(own), wealth = S.dirty + S.gift + S.clean + S.acc.reduce((a, x) => a + x.bal, 0), n = clamp(Math.floor(wealth * R(.3, .55) / (p.cost * .55)), 3, L().stock[1]), v = Math.ceil(n * p.cost * .55);
@@ -306,8 +308,8 @@ function event() {
     const p = pick(stk), n = Math.max(5, Math.floor(S.stock[p.id].n * R(.4, .8))), cop = chance(.15 + S.heat / 200), v = Math.round(n * p.hi * (cop ? R(1.3, 1.6) : R(.95, 1.2)));
     say('b' + uid(), pick(NAMES), (cop ? pick(['Hello. I would like to purchase ', 'Money is no issue. I wish to buy ']) : pick(['Hey, got a party on. After ', 'Can you do me a big one? Need '])) + qn(n, p.id) + ' for ' + money(v) + '.' + (cop ? pick([' Please state what the item is.', ' I can collect from your home address.', ' Confirm that you are the owner.']) : pick([' Cash ready.', ' Need it tonight.', ''])), { ask: [{ l: 'Sell it', a: 'bulk', need: [p.id, n] }, { l: 'No thanks', a: 'no' }], exp: 45, def: 'no', d: { p: p.id, n, v, cop } });
   } else if (e === 'rival') {
-    const c = Math.round(S.earned * .03 / 100) * 100 + 500; if (S.th.some(t => t.id === 'rival' && t.ask)) return;
-    say('rival', 'The Southside', 'You’re selling to our people. Pay ' + money(c) + ' or we drop our prices until you’re gone.', { ask: [{ l: 'Pay ' + money(c), a: 'payoff', cost: c }, { l: 'Match their prices', a: 'match' }, { l: 'Ignore them', a: 'ignore' }, { l: 'Tip off the police', a: 'dob' }], exp: 60, def: 'ignore' });
+    const c = Math.round(S.earned * .03 / 100) * 100 + 500; if (S.th.some(t => /^boss/.test(t.id) && t.ask)) return; const b = pick(alive());
+    say('boss' + b, BOSSES[b].n, 'You’re selling to our people. Pay ' + money(c) + ' or we drop our prices until you’re gone.', { ask: [{ l: 'Pay ' + money(c), a: 'payoff', cost: c }, { l: 'Match their prices', a: 'match' }, { l: 'Ignore them', a: 'ignore' }, { l: 'Tip off the police', a: 'dob' }], exp: 60, def: 'ignore' });
   } else if (e === 'slang') {
     const br = own.filter(p => SLANG[p.id]), p = pick([...br.filter(x => S.stock[x.id].n >= 3), ...br]), n = RI(1, 3) * [0, 1, 2, 4, 8][S.lvl], who = pick(NAMES);
     const opts = [p, ...br.filter(x => x !== p).sort(() => Math.random() - .5).slice(0, 2)].sort(() => Math.random() - .5);
@@ -330,6 +332,7 @@ function regular() {
 function raidAct(a) {
   if (!S.raid) return; const lose = () => { for (const p in S.stock) S.stock[p].n = 0; S.out = []; S.inn = []; S.orders = []; };
   if (a === 'run') { lose(); S.dirty = Math.round(S.dirty * .7); S.heat = 12; S.raid = null; hooks.toast('You got out. The stock didn’t.'); }
+  else if (a === 'won') { S.heat = 10; S.raid = null; }
   else if (a === 'law') { const c = lawCost(); if (!has('lawyer') || !spend(c)) return; tx('Lawyer', -c); S.heat = 20; S.raid = null; hooks.toast('The warrant had a mistake in it. Funny that.'); }
   else if (chance(.35)) { S.heat = 30; S.raid = null; hooks.toast('Wrong unit. They raided next door.'); } else { S.raid = null; finish('bust'); }
 }
@@ -339,15 +342,16 @@ const lawCost = () => Math.max(500, Math.round(S.clean * .25));
 function tick(dt) {
   if (!S || !S.run) return; const d0 = day(); S.t += dt;
   if (S.raid) { if (S.t > S.raid.end) { S.raid = null; finish('bust'); } return; }
+  if (paused()) { S.t -= dt; return; }
   // heat
-  S.heat = clamp(S.heat - dt * (HEAT.cool + S.heat * HEAT.ease + (S.open ? 0 : HEAT.low)) * (has('lawyer') ? 1.35 : 1), 0, 100);
+  S.heat = clamp(S.heat - dt * (HEAT.cool + S.heat * HEAT.ease + (S.open ? 0 : HEAT.low)) * (has('lawyer') ? 1.35 : 1) * (mod('ghost') ? 3 : 1), 0, 100);
   if (S.heat >= 85) { S.raid = { from: S.t, end: S.t + 25 }; S.raids++; hooks.sfx('raid'); return; }
   const st = stage(); if (st !== S.st) { if (st > (S.st || 0)) { hooks.note('Heat: ' + STAGES[st].n, STAGES[st].x, 'home'); hooks.sfx('bad'); } S.st = st; }
   if (st >= 3) { if (S.acc.length && chance(dt * .012)) freeze(pick(S.acc)); if (S.cardLock < S.t && chance(dt * .005)) { S.cardLock = S.t + 60; hooks.note('Card frozen', 'Your bank wants to “ask a few questions”. One minute.', 'bank'); } }
   // demand
   for (const p of PRODUCTS) { const t = S.tr[p.id]; if (S.t > t.end) shiftTrend(p.id); t.v += (t.to - t.v) * Math.min(1, dt * .03); }
   if (S.slow && S.t > S.slow.end) S.slow = null;
-  if (S.open) for (const p of listed()) if (S.orders.length < 14 && S.stock[p].n > 0 && chance(rate(p) * dt)) newOrder(p);
+  if (S.open) for (const p of listed()) if (S.orders.length < phone().q + (adOn() ? 30 : 0) && S.stock[p].n > 0 && chance(rate(p) * dt)) newOrder(p);
   for (const o of S.orders) if (S.t > o.end && !o.cop) addRep(-.8); S.orders = S.orders.filter(o => S.t <= o.end);
   // parcels
   for (const o of S.out.filter(o => S.t >= o.end)) arrive(o); S.out = S.out.filter(o => S.t < o.end);
@@ -371,7 +375,7 @@ function tick(dt) {
   if (S.wash && S.t >= S.wash.end) { const v = Math.round(S.wash.v * (1 - cut())), b = cardLv(); S.clean += v; S.washed += S.wash.v; tx(front().n + ' takings', v); S.wash = null; hooks.sfx('cash'); if (cardLv() > b) hooks.note('Hamza Express', 'You’ve been upgraded to ' + CARDS[cardLv()].n + '.', 'bank'); }
   if (!S.wash && has('acct') && S.dirty > S.keep * 1.2 + 50) wash(S.dirty - S.keep);
   // crew
-  if (has('packer')) { S.pk = (S.pk || 0) + dt; if (S.pk > 1.5) { S.pk = 0; const o = S.orders.find(x => S.stock[x.p].n >= x.n && !(has('hacker') && x.cop) && S.t - x.from > 2); if (o) ship(o.id); } }
+  if (has('packer')) { S.pk = (S.pk || 0) + dt; if (S.pk > (adOn() ? .5 : 1.5)) { S.pk = 0; const o = S.orders.find(x => S.stock[x.p].n >= x.n && !(sees() && x.cop) && S.t - x.from > 2); if (o) ship(o.id); } }
   // messages running out
   for (const th of S.th) if (th.ask && S.t > th.ask.exp) { const a = th.ask; th.ask = null; const b = a.def && act(a.def, a.d); if (b) th.m.push({ x: b, t: S.t }); }
   if (S.deal && S.t > S.deal.end) S.deal = null;
@@ -383,15 +387,16 @@ function tick(dt) {
   // never stuck
   const wealth = S.dirty + S.clean + S.gift + S.acc.reduce((a, x) => a + x.bal, 0) + (S.wash ? S.wash.v : 0) + PRODUCTS.reduce((a, p) => a + S.stock[p.id].n * p.cost, 0) + [...S.inn, ...S.exp].length * 100 + S.out.length * 100;
   if (wealth < 25 && S.t > S.next.broke) { S.next.broke = S.t + 120; S.dirty += 90; addRep(-2); say('dev', 'Dev', 'Heard you’re broke. Here’s $90. Don’t waste it, and don’t make me ask twice.'); }
-  goals(); if (day() !== d0) newDay();
+  moreTick(dt); goals(); if (day() !== d0) newDay();
 }
 function newDay() {
   S.days.push(Math.round(S.today)); if (S.days.length > 7) S.days.shift(); S.today = 0;
   const m = S.stock.mush; if (m.n > 3) { const k = Math.ceil(m.n * .12); m.n -= k; hooks.note('Mushrooms went off', 'You binned ' + k + '.', 'store'); }
   for (const c of [...S.crew]) {
-    const w = wage(c.r); if (S.dirty >= w) { S.dirty -= w; c.loy = clamp(c.loy + 1, 0, 100); } else { c.loy -= 22; hooks.note(c.n + ' didn’t get paid', 'Loyalty is dropping.', 'crew'); }
+    const w = wage(c.r) * (mod('lips') ? 2 : 1); if (S.dirty >= w) { S.dirty -= w; c.loy = clamp(c.loy + 1, 0, 100); } else { c.loy -= 22; hooks.note(c.n + ' didn’t get paid', 'Loyalty is dropping.', 'crew'); }
     if (c.loy < 25 && chance(.5)) { S.crew = S.crew.filter(x => x !== c); if (chance(.5)) { addHeat(15); hooks.note(c.n + ' snitched', 'Your ' + ROLES[c.r].n.toLowerCase() + ' is talking to the police.', 'crew'); } else { const v = Math.round(S.dirty * .3); S.dirty -= v; hooks.note(c.n + ' robbed you', money(v) + ' gone, and so is your ' + ROLES[c.r].n.toLowerCase() + '.', 'crew'); } hooks.sfx('bad'); }
   }
   S.focus = S.lvl > 1 && chance(.6) ? pick(PRODUCTS.filter(p => p.lvl <= S.lvl)).id : null;
   if (S.focus) S.feed.unshift({ who: 'scanner', x: 'Police are targeting ' + low(S.focus) + ' today. Double Heat.', t: S.t, hot: 1 });
+  moreDay();
 }
