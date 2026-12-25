@@ -163,7 +163,7 @@ if (typeof module !== 'undefined') module.exports = Rules;
 const RELAYS = (window.LOWDOWN_RELAYS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt']);
 const te = new TextEncoder(), td = new TextDecoder();
 class Relay {
-  constructor(url, topic, on) { Object.assign(this, { url, topic, on, up: false, wait: 800, dead: false }); this.open(); }
+  constructor(url, topic, on) { Object.assign(this, { url, topic, on, up: false, beat: 0, wait: 800, dead: false }); this.open(); }
   open() {
     if (this.dead) return; clearTimeout(this.rt); this.buf = new Uint8Array(0); this.heard = Date.now();
     let ws; try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this.fail = true; return; }
@@ -172,7 +172,7 @@ class Relay {
     ws.onopen = () => this.send(0x10, [...s('MQTT'), 4, 2, 0, 45, ...s('ld' + Math.random().toString(36).slice(2, 14))]);
     ws.onmessage = e => { if (ws !== this.ws) return; this.heard = Date.now(); const a = new Uint8Array(e.data), n = new Uint8Array(this.buf.length + a.length); n.set(this.buf); n.set(a, this.buf.length); this.buf = n; this.parse(); };
     ws.onclose = () => { if (ws === this.ws) this.lost(); };
-    clearInterval(this.ping); this.ping = setInterval(() => { if (Date.now() - this.heard > 40000 || (!this.up && Date.now() - this.heard > 9000)) this.retry(); else if (this.up) this.send(0xC0, []); }, 5000 * 3);
+    clearInterval(this.ping); this.ping = setInterval(() => { if (Date.now() - this.heard > 40000 || (!this.up && Date.now() - this.heard > 5000)) this.retry(); else if (this.up && ++this.beat % 10 === 0) this.send(0xC0, []); }, 1500);
   }
   lost() { const was = this.up; this.up = false; clearInterval(this.ping); if (this.dead) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.open(), this.wait); this.wait = Math.min(8000, this.wait * 1.7); if (was) this.on.state(); }
   retry() { const w = this.ws; this.ws = null; try { w && w.close(); } catch (e) {} this.lost(); }
@@ -384,7 +384,7 @@ function live() { // small updates that must not disturb what you're typing
   if (!S) {
     const l = lobby(), h = l[0], bad = room.broken || (!room.up && now() - room.born > 12000), lost = room.synced && !me.host && l.length < 2 && now() - room.syncedAt > 6000;
     put('#net', bad ? 'Can’t connect' : room.up ? 'Connected' : 'Connecting…');
-    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'This Wi-Fi may block the game. Try mobile data.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code with whoever made the game.</li>' : ''));
+    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'Still trying. If this doesn’t clear, this Wi-Fi may block the game, so try a phone hotspot.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code with whoever made the game.</li>' : ''));
     const c = $('#clash'); if (c) { c.setAttribute('aria-checked', !!(h && h.clash)); c.disabled = h !== me; }
     put('#go', U.busy ? '<button class="btn" disabled>Game in progress. You’re in the next one.</button>' : h === me ? btn('begin', l.length < 2 ? 'Waiting for someone to join' : `Start with ${l.length} players`, '', l.length < 2 || !room.synced ? 'disabled' : '') : `<button class="btn" disabled>Waiting for ${esc(String(h.name).slice(0, 12))} to start</button>`); return;
   }

@@ -111,7 +111,7 @@ function live() { // small updates that must not disturb what you're typing
   if (!S) {
     const l = lobby(), h = l[0], bad = room.broken || (!room.up && now() - room.born > 12000), lost = room.synced && !me.host && l.length < 2 && now() - room.syncedAt > 6000;
     put('#net', bad ? 'Can’t connect' : room.up ? 'Connected' : 'Connecting…');
-    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'This Wi-Fi may block the game. Try mobile data.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code with whoever made the game.</li>' : ''));
+    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'Still trying. If this doesn’t clear, this Wi-Fi may block the game, so try a phone hotspot.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code with whoever made the game.</li>' : ''));
     const c = $('#clash'); if (c) { c.setAttribute('aria-checked', !!(h && h.clash)); c.disabled = h !== me; }
     put('#go', U.busy ? '<button class="btn" disabled>Game in progress. You’re in the next one.</button>' : h === me ? btn('begin', l.length < 2 ? 'Waiting for someone to join' : `Start with ${l.length} players`, '', l.length < 2 || !room.synced ? 'disabled' : '') : `<button class="btn" disabled>Waiting for ${esc(String(h.name).slice(0, 12))} to start</button>`); return;
   }
