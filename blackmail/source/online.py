@@ -13,9 +13,8 @@ async def main():
     await P[0].goto(URL); await P[0].click('[data-a="open:create"]'); await P[0].fill('#name','Hamza'); await P[0].click('[data-a="enter:create"]')
     await P[0].wait_for_selector('.code'); code=await P[0].evaluate('room.code')
     for i,n in((1,'Sam'),(2,'<b>Jo')):
-      await P[i].goto(URL+'#'+code); await P[i].fill('#name',n); await P[i].click(f'[data-a="face:{i}"]'); await P[i].click('[data-a="enter:join"]'); await P[i].click('[data-a="ready"]')
+      await P[i].goto(URL+'#'+code); await P[i].fill('#name',n); await P[i].click('[data-a="enter:join"]'); await P[i].click('[data-a="ready"]')
     await P[0].wait_for_selector('[data-a="begin"]:not([disabled]):has-text("Start game")'); await P[0].wait_for_timeout(300); await P[0].screenshot(path='shots/lobby.png')
-    if len(sys.argv)>3: await b.close(); return
     # wrong code and 4th player
     c4=await b.new_context(); await c4.add_init_script("window.BLACKMAIL_RELAYS=['ws://localhost:9101','ws://localhost:9102']"); p4=await page(c4); await p4.goto(URL+'#'+code); await p4.fill('#name','Late'); await p4.click('[data-a="enter:join"]'); await p4.wait_for_timeout(1500); print('4th player sees:',await p4.inner_text('#lob h2')); await p4.close()
     await P[0].click('[data-a="begin"]'); state='({k:S.k,over:S.over,cash:S.cash,ex:S.exposed})'; dead=False; last=-1; stuck=0
