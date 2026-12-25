@@ -43,8 +43,9 @@ const Rules = (() => {
     return hit;
   }
   function pick(seed, avoid = []) { // seven prompts, mixed so no subject takes over
-    const cap = { map: 2, word: 1, sci: 1, mix: 5 }, n = {}, out = [], pool = DATA.map((p, i) => [i, rnd(seed, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
-    for (const list of [pool.filter(i => !avoid.includes(i)), pool]) for (const i of list) { const c = DATA[i].c; if (out.length === ROUNDS) return out; if (out.includes(i) || (n[c] || 0) >= cap[c]) continue; n[c] = (n[c] || 0) + 1; out.push(i); }
+    const cap = { net: 2, game: 2, tv: 2, food: 1, music: 1, sport: 1, life: 2, map: 1, word: 1 }, n = {}, out = [], pool = DATA.map((p, i) => [i, rnd(seed, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    const fresh = pool.filter(i => !avoid.includes(i)); // new questions first, even if that means a third one on the same subject
+    for (const [list, x] of [[fresh, 0], [fresh, 2], [pool, 9]]) for (const i of list) { const c = DATA[i].c; if (out.length === ROUNDS) return out; if (out.includes(i) || (n[c] || 0) >= cap[c] + x) continue; n[c] = (n[c] || 0) + 1; out.push(i); }
     return out;
   }
   function score(start, r, d) { // one round: what everybody said and what it was worth

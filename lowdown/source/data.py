@@ -13,22 +13,34 @@ def add(cat,q,tiers,decoy='',exact=False):
             if tiers[i]: tiers[4]=[tiers[i].pop()]; break
     P.append(dict(c=cat,q=q,t=[','.join(t) for t in tiers],**({'d':decoy} if decoy else {}),**({'x':1} if exact else {})))
 SM={'of','and','the','in','to','a','for','vs','en','de','du'}
+CASE={'mrbeast':'MrBeast','mcflurry':'McFlurry','mccrispy':'McCrispy','mcchicken':'McChicken','mcwrap':'McWrap','mcspicy':'McSpicy','dantdm':'DanTDM','ishowspeed':'IShowSpeed','lazarbeam':'LazarBeam','pewdiepie':'PewDiePie','xqc':'xQc','lebron james':'LeBron James','mcdonalds':"McDonald's",'fifa':'FIFA','ps5':'PS5','ps4':'PS4','ps3':'PS3','ps2':'PS2','ps1':'PS1','psp':'PSP','tnt':'TNT','chatgpt':'ChatGPT','npc':'NPC','spongebob':'SpongeBob','tiktok':'TikTok','youtube':'YouTube','conor mcgregor':'Conor McGregor'}
 def title(s):
+    if s in CASE: return CASE[s]
     if s!=s.lower(): return s
     w=s.split(' '); return ' '.join(x if i and x in SM else x[:1].upper()+x[1:] for i,x in enumerate(w))
-q=None
-for ln in open('lists.txt'):
+KEEP={'Name a video game or game series':'game','Name an original 151 Pokemon':'game','Name a Minecraft mob or animal':'game','Name a Marvel or DC superhero':'tv','Name a Disney or Pixar animated film':'tv','Name a Simpsons character':'tv','Name a Harry Potter character':'tv','Name an NRL team':'sport','Name an NBA team':'sport','Name a soccer club anywhere in the world':'sport','Name a fast food or takeaway chain':'food','Name an ice cream or gelato flavour':'food','Name a chocolate bar or brand':'food','Name a chip flavour':'food','Name a social media or messaging app, past or present':'net','Name a tech or internet company':'net','Name an Australian company or shop':'life','Name a car brand':'life'}
+DROP=set("""gooning|goon|edging|jelqing|ankha|ankha zone|dickbutt|kys|kms|fags|virginity|vape|vapes|condoms|onlyfans|feet pics|selling plasma|fucking fabulous|piss on your grave|pussy and millions|wanker|franger|piss off|pissed|benadryl challenge|blackout challenge|skull breaker|fire challenge|penny challenge|squidward's suicide|coffin of andy and leyley|garry's mod nextbot|chris benoit|cp|gyatt from ohio|bone smash|jacob|the notorious|tns|jedi rocks|plucky duck|vossi bop|warrior's watch|canyon crossing|twinkle terrace|burd|summer walker mode|boat kid|petero|tim cahill nrl""".split('|'))
+q=None; cat='mix'; seenq=set()
+for fn in('lists.txt','lists2.txt','lists3.txt'):
+  for ln in open(fn):
     ln=ln.strip()
-    if ln.startswith('#'): T=ln[1]=='*'; q=ln.lstrip('#* ').strip(); continue
-    if not ln: continue
-    f=title if T else (lambda s:s if s!=s.lower() else s[:1].upper()+s[1:])
-    tiers=[]
+    if ln.startswith('#'):
+        T=ln[1]=='*'; q=ln.lstrip('#* ').strip(); m=re.match(r'\[(\w+)\] ?(.*)',q); cat,q=(m[1],m[2]) if m else (KEEP.get(q),q); continue
+    if not ln or not cat: continue
+    assert q not in seenq,q; seenq.add(q); f=title if T else (lambda s:CASE.get(s) or (s if s!=s.lower() else s[:1].upper()+s[1:])); tiers=[]; used=set()
     for t in ln.split('|'):
         r=[]
         for e in t.split(','):
-            a=e.strip().split('='); r.append('='.join([f(a[0])]+a[1:]))
+            al=[x.strip() for x in e.split('=') if x.strip() and x.strip().lower() not in DROP]; out=[]
+            for x in al:
+                k=norm(x)
+                if k and k not in used: used.add(k); out.append(x)
+            if out: r.append('='.join([f(out[0])]+out[1:]))
         tiers.append(r)
-    assert len(tiers)==5,(q,len(tiers)); add('mix',q,tiers)
+    if len(tiers) in(3,4): # lists written commonest first: split the long tail into silver, gold and opal
+        rest=[e for t in tiers[2:] for e in t]; n=len(rest); i,j=round(n*.36),round(n*.7); tiers=tiers[:2]+[rest[:i],rest[i:j],rest[j:]]
+    if len(tiers)==6: print('merged',q); tiers[4:]=[tiers[4]+tiers[5]]
+    assert len(tiers)==5,(q,len(tiers)); add(cat,q,tiers)
 
 # ---- countries
 CT={1:'Australia,China,Japan,India,France,Italy,Germany,Spain,United States,United Kingdom,Canada,Brazil,New Zealand,Russia,Greece,Mexico',
@@ -51,6 +63,7 @@ print('UN members missing:',[k for k,c in WC.items() if c.get('unMember') and c[
 def ce(n): return n+('='+AL[n] if n in AL else '')
 ALLC=','.join(ce(n) for n in C)
 def cq(q,f):
+    if q!='Name a country': return
     t=[[],[],[],[],[]]
     for n,(k,w) in C.items():
         if f(n,w): t[k-1].append(ce(n))
@@ -71,6 +84,7 @@ ISL={'United Kingdom','Ireland','Haiti','Dominican Republic','Indonesia','Papua 
 cq('Name a country that is an island or on an island',lambda n,w:n in ISL or not w['borders'] and n not in('Monaco',))
 for x,cc in(('China','CHN'),('Russia','RUS'),('Brazil','BRA'),('Germany','DEU')): cq(f'Name a country that borders {x}',lambda n,w:cc in w['borders'])
 def capq(q,f):
+    if q!='Name a capital city': return
     t=[[],[],[],[],[]]
     for n,(k,w) in C.items():
         cs=[c for c in w['capital'] if c]
@@ -101,7 +115,7 @@ E[3]=E[3].replace('|Ne2','')
 E.append('Y Yttrium|Nb Niobium|Mo Molybdenum|Tc Technetium|Ru Ruthenium|In Indium|Te Tellurium|La Lanthanum|Ce Cerium|Pr Praseodymium|Nd Neodymium|Pm Promethium|Sm Samarium|Eu Europium|Gd Gadolinium|Tb Terbium|Dy Dysprosium|Ho Holmium|Er Erbium|Tm Thulium|Yb Ytterbium|Lu Lutetium|Hf Hafnium|Ta Tantalum|Re Rhenium|Tl Thallium|Ac Actinium|Pa Protactinium|Np Neptunium|Cm Curium|Bk Berkelium|Fm Fermium|Md Mendelevium|No Nobelium|Lr Lawrencium|Rf Rutherfordium|Db Dubnium|Sg Seaborgium|Bh Bohrium|Hs Hassium|Mt Meitnerium|Ds Darmstadtium|Rg Roentgenium|Cn Copernicium|Nh Nihonium|Fl Flerovium|Mc Moscovium|Lv Livermorium|Ts Tennessine')
 EL=[[x.split(' ',1) for x in t.split('|')] for t in E]; assert sum(map(len,EL))==118,sum(map(len,EL))
 ALLE=','.join(n for t in EL for s,n in t)
-def eq(q,f,d=True): add('sci',q,[[n for s,n in t if f(s,n.split('=')[0])] for t in EL],ALLE if d else '')
+def eq(q,f,d=True): 0 and add('sci',q,[[n for s,n in t if f(s,n.split('=')[0])] for t in EL],ALLE if d else '')
 eq('Name a chemical element',lambda s,n:1,False)
 eq('Name an element with a one-letter symbol',lambda s,n:len(s)==1)
 eq('Name an element that does not end in -ium',lambda s,n:not n.endswith('ium'))
@@ -111,6 +125,7 @@ eq('Name an element whose symbol starts with a different letter to its name',lam
 # ---- words: rarity from real word-frequency data
 W=json.load(open('node_modules/an-array-of-english-words/index.json')); BAD=re.compile(r'nigg|fagg|jizz|spazz|coon|dyke|tranny|lezz|rectum')
 def wq(q,f,cuts,cap=900):
+    if q!='Type a word with a double Z in it': return
     r=[(zf(w,'en'),w) for w in W if f(w) and not BAD.search(w)]; r.sort(reverse=True); cuts=(*cuts[:3],1.01); t=[[],[],[],[],[]]
     for z,w in r: t[sum(z<c for c in cuts)].append(w)
     print(q,[len(x) for x in t],[x[:4] for x in t]); add('word',q,t,exact=True)
@@ -124,7 +139,6 @@ wq('Type a word with no A, E, I, O or U',lambda w:not re.search('[aeiou]',w) and
 wq('Type a word ending in -ique',lambda w:w.endswith('ique'),(4,3,2,1.1))
 wq('Type a word with a double U or double I in it',lambda w:'uu' in w or 'ii' in w,(3,2.3,1.6,1.1))
 wq('Type a word with three of the same vowel in a row, or ending in -eau',lambda w:re.search('eau$',w),(3.4,2.5,1.7,1.1))
-P[-1]['q']='Type a word ending in -eau'
 wq('Type a word starting with GN or PS',lambda w:w[:2] in('gn','ps'),(3.8,3,2.2,1.2))
 0 and wq('Type a word ending in -tion with 6 letters or fewer',lambda w:w.endswith('tion') and len(w)<7,(4.8,4.0,3,1.8))
 
@@ -138,5 +152,5 @@ for p in P:
                 if k in s and s[k]!=e: print('DUP',p['q'],k,s[k],e); bad+=1
                 s[k]=e
     p['n']=sum(len(t.split(',')) for t in p['t'] if t)
-print(len(P),'prompts',sum(p['n'] for p in P),'answers dup',bad)
+from collections import Counter; print(Counter(p['c'] for p in P)); print(len(P),'prompts',sum(p['n'] for p in P),'answers dup',bad)
 json.dump(P,open('data.json','w'),ensure_ascii=False,separators=(',',':'))

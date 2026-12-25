@@ -1,13 +1,15 @@
 const $ = s => document.querySelector(s), R = Rules, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('lowdown-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('lowdown-' + k, JSON.stringify(v)); } catch (e) {} } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('lowdown2-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('lowdown2-' + k, JSON.stringify(v)); } catch (e) {} } };
+const old1 = k => { try { return JSON.parse(localStorage.getItem('lowdown-' + k)); } catch (e) { return null; } };
 const uid = () => Math.random().toString(36).slice(2, 12), now = () => Date.now(), AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ', FAST = window.LOWDOWN_SPEED || 1;
 const MAX = 6, READY = 3000 * FAST, ANSWER = 25000 * FAST, m = n => Number(n).toLocaleString('en-AU') + ' m';
 const wide = () => innerWidth >= 900, touch = matchMedia('(pointer:coarse)').matches;
 const tc = t => t < 0 ? 'var(--no)' : `var(--t${t})`;
-let prefs = store.get('prefs') || { name: '', sound: true }, room = null, me = null, solo = false, start = null, S = null, U = { at: {} }, sheet = null, key = '';
+let prefs = store.get('prefs') || old1('prefs') || { name: '', sound: true }, room = null, me = null, solo = false, start = null, S = null, U = { at: {} }, sheet = null, key = '';
 
 /* ---------- shared state ---------- */
-const newMe = host => ({ id: uid(), v: 0, name: prefs.name, host, made: now(), clash: false, g: null, start: null });
+const KEEPSEEN = Math.max(0, DATA.length - 21); // nobody sees a question again until nearly all of them have come up
+const newMe = host => ({ id: uid(), v: 0, name: prefs.name, host, made: now(), clash: false, old: (store.get('seen') || []).slice(-KEEPSEEN), g: null, start: null });
 const freshG = id => ({ id, in: {}, lock: {} });
 const blobs = () => me ? [me, ...(room ? Object.values(room.blobs) : [])] : [];
 const alive = b => b === me || (!b.gone && (b.first ? now() - b.seen < 70000 : now() - b.heard < 50000));
@@ -149,7 +151,9 @@ let ac; function snd(k) {
 /* ---------- actions ---------- */
 let wl; async function awake() { try { wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
 function connect(code, who, stash) { me = who; solo = false; start = S = null; U = { at: {} }; sheet = null; paintSheet(); room = new Room(code, me, { change: () => { if (room) refresh(); }, save, playing: () => !!start }); if (stash) room.stash = stash; try { history.replaceState(null, '', location.pathname + '#' + code); } catch (e) {} awake(); refresh(); }
-function alone(seed, daily) { const old = store.get('seen') || [], q = R.pick(seed, daily ? [] : old); if (!daily) store.set('seen', [...old, ...q].slice(-70)); me = newMe(true); me.name = prefs.name || 'You'; solo = true; room = null; start = { id: uid(), n: 1, t: now(), order: [me.id], names: [me.name], q, daily }; me.g = freshG(start.id); S = null; U = { at: {} }; awake(); refresh(); }
+function alone(seed, daily) { const old = store.get('seen') || [], q = R.pick(seed, daily ? [] : old); if (!daily) store.set('seen', [...old, ...q].slice(-KEEPSEEN)); me = newMe(true); me.name = prefs.name || 'You'; solo = true; room = null; start = { id: uid(), n: 1, t: now(), order: [me.id], names: [me.name], q, daily }; me.g = freshG(start.id); S = null; U = { at: {} }; awake(); refresh(); }
+// questions anyone in the lobby has had recently, leaving enough to fill a game
+const freshest = l => { const n = {}; [store.get('seen') || [], ...l.map(b => Array.isArray(b.old) ? b.old : [])].forEach(s => s.forEach((q, i) => { n[q] = Math.max(n[q] || 0, i - s.length + 1000); })); return Object.keys(n).map(Number).sort((a, b) => n[b] - n[a]).slice(0, KEEPSEEN); };
 const A = {
   how() { sheet = { k: 'how' }; paintSheet(); }, close() { sheet = null; paintSheet(); },
   who(k) { sheet = { k: 'who', m: k }; paintSheet(); },
@@ -160,7 +164,7 @@ const A = {
   share() { share(`Play Lowdown with me. Code: ${room.code}`, location.origin + location.pathname + '#' + room.code); },
   clash() { if (lobby()[0] !== me) return; me.clash = !me.clash; push(); live(); },
   begin() { const l = lobby(); if (l.length < 2 || !room.synced) return; const names = l.map(b => String(b.name).slice(0, 12)); names.forEach((x, i) => { if (names.indexOf(x) !== i) names[i] = x.slice(0, 10) + ' ' + (i + 1); });
-    const top = Math.max(0, ...blobs().map(b => b.start).filter(okStart).map(s => s.n)), old = store.get('seen') || [], q = R.pick(uid() + uid(), old); me.start = { id: uid(), n: top + 1, t: now(), order: l.map(b => b.id), names, q, clash: !!l[0].clash }; push(); refresh(); },
+    const top = Math.max(0, ...blobs().map(b => b.start).filter(okStart).map(s => s.n)), old = freshest(l), q = R.pick(uid() + uid(), old); me.start = { id: uid(), n: top + 1, t: now(), order: l.map(b => b.id), names, q, clash: !!l[0].clash }; push(); refresh(); },
   next() { give({ ...(me.g.in[S.k] || {}), next: true }); }, back(p) { const i = me.g.in[S.k] || {}; give({ ...i, v: { ...(i.v || {}), [p]: 1 } }); snd('lock'); },
   claim() { if (U.raw && since() >= READY) { snd('lock'); give({ raw: U.raw }); } },
   quit() { if (S && !S.over) { sheet = { k: 'leave' }; paintSheet(); } else A.really(); },
@@ -182,7 +186,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (room) room.wake(); if (me) awake(); refresh(); } });
 setInterval(() => {
   if (!me) return; if (room && (!room.beat || now() - room.beat > 20000)) { room.beat = now(); if (room.synced) room.push(); }
-  if (S && !S.over) { if (!S.reveal && left() <= 0) tryAnswer(true); if (solo || room.synced) tryLock(); if (S && S.r === 0 && start && !solo && !U.noted) { U.noted = true; store.set('seen', [...(store.get('seen') || []), ...start.q].slice(-70)); } }
+  if (S && !S.over) { if (!S.reveal && left() <= 0) tryAnswer(true); if (solo || room.synced) tryLock(); if (S && S.r === 0 && start && !solo && !U.noted) { U.noted = true; const s = [...(store.get('seen') || []), ...start.q].slice(-KEEPSEEN); store.set('seen', s); me.old = s; } }
   render();
 }, 200);
 render(); { const c = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(c)) { const g = store.get('game'); if (!(g && g.code === c)) { sheet = { k: 'who', m: 'join', code: c }; paintSheet(); } } }

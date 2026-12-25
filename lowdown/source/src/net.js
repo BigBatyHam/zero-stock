@@ -36,9 +36,9 @@ class Room {
     if (self !== top) { this.broken = true; setTimeout(() => this.on.change()); return; }
     try {
       const k = await crypto.subtle.importKey('raw', te.encode(this.code), 'PBKDF2', false, ['deriveBits']);
-      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('lowdown-v1'), iterations: 120000 }, k, 384));
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('lowdown-v2'), iterations: 120000 }, k, 384));
       this.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
-      const topic = 'lwdwn1/' + [...bits.slice(32)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const topic = 'lwdwn2/' + [...bits.slice(32)].map(x => x.toString(16).padStart(2, '0')).join('');
       if (this.closed) return;
       this.relays = RELAYS.map(u => new Relay(u, topic, { state: () => this.state(), msg: (id, b) => this.got(id, b) }));
     } catch (e) { this.broken = true; this.on.change(); }
