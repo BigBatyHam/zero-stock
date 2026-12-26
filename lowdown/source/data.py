@@ -18,14 +18,16 @@ def title(s):
     if s in CASE: return CASE[s]
     if s!=s.lower(): return s
     w=s.split(' '); return ' '.join(x if i and x in SM else x[:1].upper()+x[1:] for i,x in enumerate(w))
-KEEP={'Name a video game or game series':'game','Name an original 151 Pokemon':'game','Name a Minecraft mob or animal':'game','Name a Marvel or DC superhero':'tv','Name a Disney or Pixar animated film':'tv','Name a Simpsons character':'tv','Name a Harry Potter character':'tv','Name an NRL team':'sport','Name an NBA team':'sport','Name a soccer club anywhere in the world':'sport','Name a fast food or takeaway chain':'food','Name an ice cream or gelato flavour':'food','Name a chocolate bar or brand':'food','Name a chip flavour':'food','Name a social media or messaging app, past or present':'net','Name a tech or internet company':'net','Name an Australian company or shop':'life','Name a car brand':'life'}
-DROP=set("""gooning|goon|edging|jelqing|ankha|ankha zone|dickbutt|kys|kms|fags|virginity|vape|vapes|condoms|onlyfans|feet pics|selling plasma|fucking fabulous|piss on your grave|pussy and millions|wanker|franger|piss off|pissed|benadryl challenge|blackout challenge|skull breaker|fire challenge|penny challenge|squidward's suicide|coffin of andy and leyley|garry's mod nextbot|chris benoit|cp|gyatt from ohio|bone smash|jacob|the notorious|tns|jedi rocks|plucky duck|vossi bop|warrior's watch|canyon crossing|twinkle terrace|burd|summer walker mode|boat kid|petero|tim cahill nrl""".split('|'))
+KEEP={**{q:'old' for q in '''Name a fruit|Name a vegetable|Name an animal native to Australia|Name a dog breed|Name a type of pasta|Name a cheese|Name a sport that has been in the Olympics|Name a musical instrument|Name a dinosaur|Name a type of bird|Name a fish or shark|Name a colour|Name a currency, past or present|Name a language people speak|Name a US state|Name a type of dance|Name a martial art or combat sport|Name a shoe or sportswear brand|Name something you'd find in a kitchen|Name a school or uni subject|Name a planet, dwarf planet or moon in our solar system|Name a figure from Greek mythology|Name an island|Name an insect|Name a type of bread|Name a sauce, dip or condiment|Name a Sydney train or metro station|Name a job|Name something in a bathroom|Name a clothing item or accessory|Name something with wheels|Name a reptile or amphibian|Name something you'd take camping|Name a bone in the human body'''.split('|')},'Name a board, card or tabletop game':'bg','Name a video game or game series':'game','Name an original 151 Pokemon':'pk','Name a Minecraft mob or animal':'mc','Name a Marvel or DC superhero':'tv','Name a Disney or Pixar animated film':'tv','Name a Simpsons character':'tv','Name a Harry Potter character':'tv','Name an NRL team':'sport','Name an NBA team':'sport','Name a soccer club anywhere in the world':'sport','Name a fast food or takeaway chain':'food','Name an ice cream or gelato flavour':'food','Name a chocolate bar or brand':'food','Name a chip flavour':'food','Name a social media or messaging app, past or present':'net','Name a tech or internet company':'net','Name an Australian company or shop':'life','Name a car brand':'life'}
+DROP=set("""gooning|goon|edging|jelqing|ankha|ankha zone|dickbutt|kys|kms|fags|virginity|vape|vapes|condoms|onlyfans|feet pics|selling plasma|fucking fabulous|piss on your grave|pussy and millions|wanker|franger|piss off|pissed|benadryl challenge|blackout challenge|skull breaker|fire challenge|penny challenge|squidward's suicide|coffin of andy and leyley|garry's mod nextbot|chris benoit|cp|gyatt from ohio|bone smash|jacob|the notorious|tns|jedi rocks|plucky duck|vossi bop|warrior's watch|canyon crossing|twinkle terrace|burd|summer walker mode|boat kid|petero|lucario lookalike zacian|astro jack|travis scott astro jack|john wick lookalike|uncle drunk|lightning mcqueen lightning bolt|mr mime mimey|sakura street fighter|winterfest krampus|burnt peanut|syringe|cry about|bong water|shithead|bullshit|virgin|cuxir|vape|tim cahill nrl""".split('|'))
+GONE={'Name a Valorant agent','Name an Overwatch hero','Name a fighting game character','Name a Call of Duty perk, killstreak or wonder weapon'}
+RECAT={'Name a Fortnite location (any season)':'fn','Name a Minecraft block or item':'mc','Name a Pokemon type':'pk','Name an anime':'an','Name an anime character':'an'}
 q=None; cat='mix'; seenq=set()
-for fn in('lists.txt','lists2.txt','lists3.txt'):
+for fn in('lists.txt','lists2.txt','lists3.txt','lists4.txt'):
   for ln in open(fn):
     ln=ln.strip()
     if ln.startswith('#'):
-        T=ln[1]=='*'; q=ln.lstrip('#* ').strip(); m=re.match(r'\[(\w+)\] ?(.*)',q); cat,q=(m[1],m[2]) if m else (KEEP.get(q),q); continue
+        T=ln[1]=='*'; q=ln.lstrip('#* ').strip(); m=re.match(r'\[(\w+)\] ?(.*)',q); cat,q=(m[1],m[2]) if m else (KEEP.get(q),q); cat=None if q in GONE else RECAT.get(q,cat); continue
     if not ln or not cat: continue
     assert q not in seenq,q; seenq.add(q); f=title if T else (lambda s:CASE.get(s) or (s if s!=s.lower() else s[:1].upper()+s[1:])); tiers=[]; used=set()
     for t in ln.split('|'):
@@ -37,6 +39,7 @@ for fn in('lists.txt','lists2.txt','lists3.txt'):
                 if k and k not in used: used.add(k); out.append(x)
             if out: r.append('='.join([f(out[0])]+out[1:]))
         tiers.append(r)
+    if len(tiers)==2: h=max(4,len(tiers[1])//6); tiers=[tiers[0],tiers[1][:h],tiers[1][h:]]
     if len(tiers) in(3,4): # lists written commonest first: split the long tail into silver, gold and opal
         rest=[e for t in tiers[2:] for e in t]; n=len(rest); i,j=round(n*.36),round(n*.7); tiers=tiers[:2]+[rest[:i],rest[i:j],rest[j:]]
     if len(tiers)==6: print('merged',q); tiers[4:]=[tiers[4]+tiers[5]]
@@ -63,7 +66,7 @@ print('UN members missing:',[k for k,c in WC.items() if c.get('unMember') and c[
 def ce(n): return n+('='+AL[n] if n in AL else '')
 ALLC=','.join(ce(n) for n in C)
 def cq(q,f):
-    if q!='Name a country': return
+    if q not in('Name a country','Name a country in Europe','Name a country in Asia','Name a country in Africa','Name a country ending in -ia'): return
     t=[[],[],[],[],[]]
     for n,(k,w) in C.items():
         if f(n,w): t[k-1].append(ce(n))

@@ -1,14 +1,14 @@
 const $ = s => document.querySelector(s), R = Rules, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const store = { get(k) { try { return JSON.parse(localStorage.getItem('lowdown2-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('lowdown2-' + k, JSON.stringify(v)); } catch (e) {} } };
-const old1 = k => { try { return JSON.parse(localStorage.getItem('lowdown-' + k)); } catch (e) { return null; } };
+const store = { get(k) { try { return JSON.parse(localStorage.getItem('lowdown3-' + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('lowdown3-' + k, JSON.stringify(v)); } catch (e) {} } };
+const old1 = (k, v) => { try { return JSON.parse(localStorage.getItem(v + k)); } catch (e) { return null; } };
 const uid = () => Math.random().toString(36).slice(2, 12), now = () => Date.now(), AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ', FAST = window.LOWDOWN_SPEED || 1;
 const MAX = 6, READY = 3000 * FAST, ANSWER = 25000 * FAST, m = n => Number(n).toLocaleString('en-AU') + ' m';
 const wide = () => innerWidth >= 900, touch = matchMedia('(pointer:coarse)').matches;
 const tc = t => t < 0 ? 'var(--no)' : `var(--t${t})`;
-let prefs = store.get('prefs') || old1('prefs') || { name: '', sound: true }, room = null, me = null, solo = false, start = null, S = null, U = { at: {} }, sheet = null, key = '';
+let prefs = store.get('prefs') || old1('prefs', 'lowdown2-') || old1('prefs', 'lowdown-') || { name: '', sound: true }, room = null, me = null, solo = false, start = null, S = null, U = { at: {} }, sheet = null, key = '';
 
 /* ---------- shared state ---------- */
-const KEEPSEEN = Math.max(0, DATA.length - 21); // nobody sees a question again until nearly all of them have come up
+const KEEPSEEN = DATA.length * 2; // history, oldest first, so the least recent questions come back first
 const newMe = host => ({ id: uid(), v: 0, name: prefs.name, host, made: now(), clash: false, old: (store.get('seen') || []).slice(-KEEPSEEN), g: null, start: null });
 const freshG = id => ({ id, in: {}, lock: {} });
 const blobs = () => me ? [me, ...(room ? Object.values(room.blobs) : [])] : [];
@@ -153,7 +153,7 @@ let wl; async function awake() { try { wl = await navigator.wakeLock.request('sc
 function connect(code, who, stash) { me = who; solo = false; start = S = null; U = { at: {} }; sheet = null; paintSheet(); room = new Room(code, me, { change: () => { if (room) refresh(); }, save, playing: () => !!start }); if (stash) room.stash = stash; try { history.replaceState(null, '', location.pathname + '#' + code); } catch (e) {} awake(); refresh(); }
 function alone(seed, daily) { const old = store.get('seen') || [], q = R.pick(seed, daily ? [] : old); if (!daily) store.set('seen', [...old, ...q].slice(-KEEPSEEN)); me = newMe(true); me.name = prefs.name || 'You'; solo = true; room = null; start = { id: uid(), n: 1, t: now(), order: [me.id], names: [me.name], q, daily }; me.g = freshG(start.id); S = null; U = { at: {} }; awake(); refresh(); }
 // questions anyone in the lobby has had recently, leaving enough to fill a game
-const freshest = l => { const n = {}; [store.get('seen') || [], ...l.map(b => Array.isArray(b.old) ? b.old : [])].forEach(s => s.forEach((q, i) => { n[q] = Math.max(n[q] || 0, i - s.length + 1000); })); return Object.keys(n).map(Number).sort((a, b) => n[b] - n[a]).slice(0, KEEPSEEN); };
+const freshest = l => { const n = {}; [store.get('seen') || [], ...l.map(b => Array.isArray(b.old) ? b.old : [])].forEach(s => s.forEach((q, i) => { n[q] = Math.max(n[q] || 0, i - s.length + 10000); })); return Object.keys(n).map(Number).sort((a, b) => n[a] - n[b]); };
 const A = {
   how() { sheet = { k: 'how' }; paintSheet(); }, close() { sheet = null; paintSheet(); },
   who(k) { sheet = { k: 'who', m: k }; paintSheet(); },

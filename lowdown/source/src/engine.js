@@ -42,11 +42,13 @@ const Rules = (() => {
     for (const k of b.dec) if (!b.map.has(k) && dist(n, k, max) <= best) return { wrong: true };
     return hit;
   }
-  function pick(seed, avoid = []) { // seven prompts, mixed so no subject takes over
-    const cap = { net: 2, game: 2, tv: 2, food: 1, music: 1, sport: 1, life: 2, map: 1, word: 1 }, n = {}, out = [], pool = DATA.map((p, i) => [i, rnd(seed, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
-    const fresh = pool.filter(i => !avoid.includes(i)); // new questions first, even if that means a third one on the same subject
-    for (const [list, x] of [[fresh, 0], [fresh, 2], [pool, 9]]) for (const i of list) { const c = DATA[i].c; if (out.length === ROUNDS) return out; if (out.includes(i) || (n[c] || 0) >= cap[c] + x) continue; n[c] = (n[c] || 0) + 1; out.push(i); }
-    return out;
+  const FAV = ['rl', 'bh', 'fn', 'mc', 'bg', 'pk', 'an'];
+  function pick(seed, avoid = []) { // half favourites (always one Rocket League), half everything else
+    const age = new Map(avoid.map((q, i) => [q, i + 1])), out = [], n = {}, cat = i => DATA[i].c, fav = i => FAV.includes(cat(i)); // avoid: oldest first
+    const pool = DATA.map((p, i) => [i, age.get(i) || 0, rnd(seed, i)]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); // never played, then longest ago
+    const take = (want, ok) => { for (const x of [1, 2, 9]) for (const i of pool) { if (want <= 0) return; if (out.includes(i) || !ok(i) || (n[cat(i)] || 0) >= x) continue; n[cat(i)] = (n[cat(i)] || 0) + 1; out.push(i); want--; } };
+    take(1, i => cat(i) === 'rl'); take(rnd(seed, 'half') < .5 ? 2 : 3, i => fav(i) && cat(i) !== 'rl'); take(ROUNDS - out.length, i => !fav(i));
+    return out.sort((a, b) => rnd(seed, 'o', a) - rnd(seed, 'o', b));
   }
   function score(start, r, d) { // one round: what everybody said and what it was worth
     const rows = start.order.map((_, p) => { const x = d && d[p] || {}, f = x.a ? find(start.q[r], x.a) : {}; return f.name ? { name: f.name, tier: f.tier, pts: PTS[f.tier], ms: Math.min(25000, Math.max(0, +x.ms || 0)) } : { raw: String(x.raw || '').slice(0, 40), tier: -1, pts: 0, ms: 25000 }; });
