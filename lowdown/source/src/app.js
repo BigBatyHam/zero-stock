@@ -113,7 +113,7 @@ function live() { // small updates that must not disturb what you're typing
   if (!S) {
     const l = lobby(), h = l[0], bad = room.broken || (!room.up && now() - room.born > 12000), lost = room.synced && !me.host && l.length < 2 && now() - room.syncedAt > 6000;
     put('#net', bad ? 'Can’t connect' : room.up ? 'Connected' : 'Connecting…');
-    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'Still trying. If this doesn’t clear, this Wi-Fi may block the game, so try a phone hotspot.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code with whoever made the game.</li>' : ''));
+    put('#ppl', l.map((b, i) => `<li>${dot(i)}${esc(String(b.name).slice(0, 12))}${b === me ? '<span class="dim sm">you</span>' : ''}</li>`).join('') + (bad ? `<li class="sm">${self !== top || room.broken ? 'Games with mates don’t work in this preview.' : 'Still trying. If this doesn’t clear, this Wi-Fi may block the game, so try a phone hotspot.'}</li>` : lost ? '<li class="sm">Nobody else is here. Check the code, then get everyone to refresh the page.</li>' : ''));
     const c = $('#clash'); if (c) { c.setAttribute('aria-checked', !!(h && h.clash)); c.disabled = h !== me; }
     put('#go', U.busy ? '<button class="btn" disabled>Game in progress. You’re in the next one.</button>' : h === me ? btn('begin', l.length < 2 ? 'Waiting for someone to join' : `Start with ${l.length} players`, '', l.length < 2 || !room.synced ? 'disabled' : '') : `<button class="btn" disabled>Waiting for ${esc(String(h.name).slice(0, 12))} to start</button>`); return;
   }
@@ -161,7 +161,7 @@ const A = {
   solo() { snd('lock'); alone(uid() + uid()); },
   daily() { const day = new Date().toLocaleDateString('en-CA'), d = store.get('daily'); if (d && d.day === day) { me = d.me; start = d.start; solo = true; U = { at: {} }; refresh(); } else { snd('lock'); alone('day' + day, day); } },
   rejoin() { const g = store.get('game'); if (!g) return; const L = g.me.g && g.me.g.lock; if (L) g.me.g.lock = {}; connect(g.code, g.me, L); },
-  share() { share(`Play Lowdown with me. Code: ${room.code}`, location.origin + location.pathname + '#' + room.code); },
+  share() { share(`Play Lowdown with me. Code: ${room.code}`, location.origin + location.pathname + '?v=' + VERSION + '#' + room.code); }, // the version makes an already open tab load the new page
   clash() { if (lobby()[0] !== me) return; me.clash = !me.clash; push(); live(); },
   begin() { const l = lobby(); if (l.length < 2 || !room.synced) return; const names = l.map(b => String(b.name).slice(0, 12)); names.forEach((x, i) => { if (names.indexOf(x) !== i) names[i] = x.slice(0, 10) + ' ' + (i + 1); });
     const top = Math.max(0, ...blobs().map(b => b.start).filter(okStart).map(s => s.n)), old = freshest(l), q = R.pick(uid() + uid(), old); me.start = { id: uid(), n: top + 1, t: now(), order: l.map(b => b.id), names, q, clash: !!l[0].clash }; push(); refresh(); },
@@ -183,10 +183,14 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.repeat && !sheet && S && S.reveal && since() > 1200 && !(me.g.in[S.k] || {}).next && !(document.activeElement && document.activeElement.closest('button'))) { e.preventDefault(); A.next(); }
 });
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!touch) { key = ''; render(); } }, 150); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (room) room.wake(); if (me) awake(); refresh(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (room) room.wake(); if (me) awake(); refresh(); fresh(); } });
 setInterval(() => {
   if (!me) return; if (room && (!room.beat || now() - room.beat > 20000)) { room.beat = now(); if (room.synced) room.push(); }
   if (S && !S.over) { if (!S.reveal && left() <= 0) tryAnswer(true); if (solo || room.synced) tryLock(); if (S && S.r === 0 && start && !solo && !U.noted) { U.noted = true; const s = [...(store.get('seen') || []), ...start.q].slice(-KEEPSEEN); store.set('seen', s); me.old = s; } }
   render();
 }, 200);
+// everyone in a lobby must be on the same version, so an old page swaps itself for the new one
+async function fresh() { if (S && !S.over) return; try { const v = (await (await fetch('version.txt?' + Date.now(), { cache: 'no-store' })).text()).trim(); if (/^[a-z0-9]{6}$/.test(v) && v !== VERSION && !location.search.includes(v)) { const c = room ? room.code : location.hash.slice(1); if (room) A.really(); location.replace(location.pathname + '?v=' + v + (c ? '#' + c : '')); } } catch (e) {} }
+function invited() { const c = location.hash.slice(1).toUpperCase(); if (!/^[A-Z]{5}$/.test(c) || (room && room.code === c) || (S && !S.over)) return; if (room) { const h = c; A.really(); try { history.replaceState(null, '', location.pathname + '#' + h); } catch (e) {} } sheet = { k: 'who', m: 'join', code: c }; paintSheet(); }
+addEventListener('hashchange', () => { invited(); fresh(); }); fresh();
 render(); { const c = location.hash.slice(1).toUpperCase(); if (/^[A-Z]{5}$/.test(c)) { const g = store.get('game'); if (!(g && g.code === c)) { sheet = { k: 'who', m: 'join', code: c }; paintSheet(); } } }

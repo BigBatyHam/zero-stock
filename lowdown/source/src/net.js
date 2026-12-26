@@ -12,7 +12,7 @@ class Relay {
     ws.onopen = () => this.send(0x10, [...s('MQTT'), 4, 2, 0, 45, ...s('ld' + Math.random().toString(36).slice(2, 14))]);
     ws.onmessage = e => { if (ws !== this.ws) return; this.heard = Date.now(); const a = new Uint8Array(e.data), n = new Uint8Array(this.buf.length + a.length); n.set(this.buf); n.set(a, this.buf.length); this.buf = n; this.parse(); };
     ws.onclose = () => { if (ws === this.ws) this.lost(); };
-    clearInterval(this.ping); this.ping = setInterval(() => { if (Date.now() - this.heard > 40000 || (!this.up && Date.now() - this.heard > 5000)) this.retry(); else if (this.up && ++this.beat % 10 === 0) this.send(0xC0, []); }, 1500);
+    clearInterval(this.ping); this.ping = setInterval(() => { if (Date.now() - this.heard > 40000 || (!this.up && Date.now() - this.heard > 8000)) this.retry(); else if (this.up && ++this.beat % 10 === 0) this.send(0xC0, []); }, 1500);
   }
   lost() { const was = this.up; this.up = false; clearInterval(this.ping); if (this.dead) return; clearTimeout(this.rt); this.rt = setTimeout(() => this.open(), this.wait); this.wait = Math.min(8000, this.wait * 1.7); if (was) this.on.state(); }
   retry() { const w = this.ws; this.ws = null; try { w && w.close(); } catch (e) {} this.lost(); }
@@ -36,7 +36,7 @@ class Room {
     if (self !== top) { this.broken = true; setTimeout(() => this.on.change()); return; }
     try {
       const k = await crypto.subtle.importKey('raw', te.encode(this.code), 'PBKDF2', false, ['deriveBits']);
-      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('lowdown-v3'), iterations: 120000 }, k, 384));
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('lowdown-' + VERSION), iterations: 120000 }, k, 384));
       this.key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
       const topic = 'lwdwn3/' + [...bits.slice(32)].map(x => x.toString(16).padStart(2, '0')).join('');
       if (this.closed) return;
